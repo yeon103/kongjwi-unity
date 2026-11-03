@@ -10,6 +10,10 @@ namespace Kongjwi
         public float footRadius = .12f;
         public bool Swinging { get; private set; }
         public bool Grounded { get; private set; }
+        public float LandedAt { get; private set; } = -10;
+        public float LandingStrength { get; private set; }
+        public int CompletedSteps { get; private set; }
+        public float SwingProgress => Swinging ? Mathf.Clamp01(elapsed / Mathf.Max(.1f, duration * 2)) : 0;
         [System.NonSerialized] public BalanceCharacter owner;
         public Vector2 Target { get; private set; }
         Vector2 from;
@@ -28,6 +32,7 @@ namespace Kongjwi
         public void ResetFoot(Vector2 at)
         {
             Swinging = false; Blocked = false; elapsed = 0; phase = Phase.Planted;
+            LandedAt = -10; LandingStrength = 0; CompletedSteps = 0;
             body.bodyType = RigidbodyType2D.Kinematic; body.gravityScale = 0;
             Grounded = TestGround(at, out var onGround);
             body.position = Grounded ? onGround : at;
@@ -112,10 +117,15 @@ namespace Kongjwi
             for (int i = 0; i < collision.contactCount; i++)
             {
                 if (collision.GetContact(i).normal.y < owner.settings.contactNormalMinimum) continue;
+                LandingStrength = Mathf.Clamp01(Mathf.Abs(body.linearVelocity.y) / 2);
+                CompletedSteps++;
+                LandedAt = Time.time;
                 Target = body.position; body.linearVelocity = Vector2.zero;
                 body.bodyType = RigidbodyType2D.Kinematic; body.gravityScale = 0;
                 Grounded = true; Swinging = false; phase = Phase.Planted;
-                owner.session.sound.Play(GameSound.Step, .5f); break;
+                owner.session.sound.Play(GameSound.Step, .35f + LandingStrength * .35f);
+                owner.session.followCamera.LandingPulse(.35f + LandingStrength * .65f);
+                break;
             }
         }
         void OnCollisionEnter2D(Collision2D contact)

@@ -58,6 +58,8 @@ namespace Kongjwi.Editor
             session.Character.body.position = new Vector2(1.8f, 1.8f); session.Character.body.linearVelocity = Vector2.zero;
             yield return new WaitForFixedUpdate(); yield return new WaitForFixedUpdate();
             Check(session.Character.rightFoot.Swinging && session.Character.rightFoot.body.bodyType == RigidbodyType2D.Dynamic, "Transferred weight releases queued input; moving foot uses actual dynamic physics");
+            session.Character.RequestStep(0); session.Character.RequestStep(1);
+            Check(session.Character.PendingFoot == 1 && session.Character.rightFoot.Swinging, "Latest queued foot input replaces older reservation without interrupting the active step");
             yield return Reset(session);
             int nextSide = 0, completedSteps = 0; bool wasSwinging = false;
             float deadline = Time.time + 45, requestAfter = Time.time + .12f, controlAfter = 0;

@@ -1,3 +1,5 @@
+시안 1 소폭 개선판: `Builds/Polish01/Kongjwi.exe` / `Docs/시안1_개선판.md`
+
 최신 이미지 적용판: `Builds/SuppliedArt/Kongjwi.exe`
 변경 내용과 조절 위치: `Docs/제공이미지_보행보정.md`
 

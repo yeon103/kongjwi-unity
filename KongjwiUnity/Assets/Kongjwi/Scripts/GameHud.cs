@@ -26,6 +26,12 @@ namespace Kongjwi
         void Label(Rect rect, string value, GUIStyle style = null) { GUI.Label(rect, value, style ?? text); }
         bool Button(Rect rect, string label) => GUI.Button(rect, label, button);
         string Role(int player) => (player == 1) != session.Swapped ? "상체 · 중심 잡기" : "하체 · 간격으로 보폭 조절";
+        string FootState(BalanceCharacter actor, FootMotor foot, int side)
+        {
+            if (foot.Swinging) return "내딛는 중";
+            if (actor.PendingFoot == side) return "예약됨";
+            return foot.Grounded ? "딛고 있음" : "공중";
+        }
         void OnGUI()
         {
             if (!session || session.stages == null || session.stages.Length == 0) return;
@@ -46,22 +52,31 @@ namespace Kongjwi
             Rect(new Rect(0, 817, 1440, 83), paper);
             Label(new Rect(30, 835, 500, 50), $"1P  A / D     {Role(1)}", heading);
             Label(new Rect(920, 835, 500, 50), $"2P  ← / →     {Role(2)}", heading);
-            if (session.Character) Label(new Rect(570, 837, 300, 44), $"보폭 {session.Character.LastStride * 100:0}cm  ·  Esc 메뉴", text);
+            if (session.Character) Label(new Rect(570, 830, 300, 62), $"{session.Character.leftFoot.CompletedSteps + session.Character.rightFoot.CompletedSteps}걸음 · 보폭 {session.Character.LastStride * 100:0}cm\nEsc 메뉴", text);
             if (session.State == SessionState.Playing && session.Character)
             {
                 var actor = session.Character;
-                Rect(new Rect(530, 118, 380, 65), paper);
-                Label(new Rect(545, 120, 360, 25), $"왼발 {(actor.leftFoot.Grounded ? "접지" : "이동")}  /  오른발 {(actor.rightFoot.Grounded ? "접지" : "이동")}    ● 무게중심", small);
+                Rect(new Rect(500, 118, 440, 106), paper);
+                Color left = new Color(.13f, .53f, .64f), right = new Color(.87f, .48f, .23f);
+                Rect(new Rect(516, 130, 5, 29), left); Rect(new Rect(730, 130, 5, 29), right);
+                Label(new Rect(528, 125, 198, 25), $"왼발 · {FootState(actor, actor.leftFoot, 0)}", small);
+                Label(new Rect(742, 125, 190, 25), $"오른발 · {FootState(actor, actor.rightFoot, 1)}", small);
+                Rect(new Rect(528, 153, 177, 4), new Color(.8f, .83f, .79f));
+                Rect(new Rect(742, 153, 177, 4), new Color(.8f, .83f, .79f));
+                if (actor.leftFoot.Swinging) Rect(new Rect(528, 153, 177 * actor.leftFoot.SwingProgress, 4), left);
+                if (actor.rightFoot.Swinging) Rect(new Rect(742, 153, 177 * actor.rightFoot.SwingProgress, 4), right);
+                Label(new Rect(550, 165, 340, 24), "접지 구간 ━    무게중심 ▏", small);
                 float from = actor.SupportLeft - .45f, to = actor.SupportRight + .45f;
                 float l = Mathf.InverseLerp(from, to, actor.SupportLeft), r = Mathf.InverseLerp(from, to, actor.SupportRight);
-                Rect(new Rect(550, 159, 340, 4), new Color(.76f, .8f, .72f));
-                if (actor.SupportCount > 0) Rect(new Rect(550 + l * 340, 155, Mathf.Max(8, (r - l) * 340), 12), green);
+                Rect(new Rect(550, 202, 340, 4), new Color(.76f, .8f, .72f));
+                if (actor.SupportCount > 0) Rect(new Rect(550 + l * 340, 198, Mathf.Max(8, (r - l) * 340), 12), green);
                 float com = Mathf.InverseLerp(from, to, actor.CenterOfMass.x);
                 bool outside = actor.SupportCount == 0 || actor.CenterOfMass.x < actor.SupportLeft - .1f || actor.CenterOfMass.x > actor.SupportRight + .1f;
-                Rect(new Rect(546 + com * 340, 149, 8, 24), outside ? new Color(.83f, .4f, .27f) : new Color(.25f, .58f, .7f));
-                if (actor.WaitingForWeightTransfer) Label(new Rect(480, 193, 500, 48), "앞발 쪽으로 체중을 옮기면 다음 발이 나가요", center);
+                Rect(new Rect(546 + com * 340, 192, 8, 24), outside ? new Color(.83f, .4f, .27f) : new Color(.25f, .58f, .7f));
+                if (actor.WaitingForWeightTransfer) Label(new Rect(420, 232, 600, 48), "입력 받았어요! 딛고 있는 발 쪽으로 중심을 옮겨요", center);
+                else if (actor.PendingFoot >= 0) Label(new Rect(420, 232, 600, 48), "다음 발 예약 · 지금 발이 착지하면 이어져요", center);
             }
-            if (Time.unscaledTime < session.ToastUntil) Label(new Rect(280, 140, 880, 60), session.Toast, center);
+            if (Time.unscaledTime < session.ToastUntil) Label(new Rect(280, 287, 880, 60), session.Toast, center);
             if (session.State != SessionState.Playing && session.State != SessionState.Falling) Overlay();
             GUI.matrix = matrix;
         }

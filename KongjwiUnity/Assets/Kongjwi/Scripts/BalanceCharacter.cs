@@ -60,7 +60,7 @@ namespace Kongjwi
         }
         public void RequestStep(int side)
         {
-            if (!Active || session.State != SessionState.Playing || (queued >= 0 && Walking)) return;
+            if (!Active || session.State != SessionState.Playing) return;
             float stride = lastInput < 0 ? settings.firstStride : settings.Stride(Time.time - lastInput);
             lastInput = Time.time;
             if (Walking || !CanStartStep(side)) { queued = side; queuedStride = stride; return; }
@@ -77,8 +77,7 @@ namespace Kongjwi
             float t = Mathf.InverseLerp(settings.minStride, settings.maxStride, stride);
             foot.Swing(target, Mathf.Lerp(settings.minStepDuration, settings.maxStepDuration, t), Mathf.Lerp(settings.minFootLift, settings.maxFootLift, t));
             LastStride = stride; LastFoot = side;
-            // No artificial rotation impulse: shifting foot support produces the wobble.
-            session.sound.Play(GameSound.Step, .45f + t * .25f);
+            // Sound is emitted by actual landing, rather than once here and again on contact.
         }
         void FixedUpdate()
         {
