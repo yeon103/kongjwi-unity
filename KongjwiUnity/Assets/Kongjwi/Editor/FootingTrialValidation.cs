@@ -50,19 +50,37 @@ namespace Kongjwi.Editor
             float a0 = session.Character.body.rotation;
             session.input.automationUpper = 0; yield return new WaitForSeconds(.10f);
             Check(session.Character.body.rotation < a0 - .2f, $"Release retains angular momentum: {a0:0.0} -> {session.Character.body.rotation:0.0} deg");
+            float beforeCounter = session.Character.body.angularVelocity;
+            session.input.automationUpper = -1; yield return new WaitForSeconds(.08f);
+            Check(session.Character.body.angularVelocity > beforeCounter + 5, "Opposite upper-body input brakes the existing rotation");
             yield return Reset(session);
             session.Character.leftFoot.ResetFoot(new Vector2(1.8f, .12f));
             session.Character.rightFoot.ResetFoot(new Vector2(1, .12f));
             session.Character.RequestStep(1); yield return new WaitForFixedUpdate();
-            Check(session.Character.WaitingForWeightTransfer && !session.Character.Walking, "Next foot waits while weight is behind the stance foot");
-            session.Character.body.position = new Vector2(1.8f, 1.8f); session.Character.body.linearVelocity = Vector2.zero;
-            yield return new WaitForFixedUpdate(); yield return new WaitForFixedUpdate();
-            Check(session.Character.rightFoot.Swinging && session.Character.rightFoot.body.bodyType == RigidbodyType2D.Dynamic, "Transferred weight releases queued input; moving foot uses actual dynamic physics");
-            session.Character.RequestStep(0); session.Character.RequestStep(1);
-            Check(session.Character.PendingFoot == 1 && session.Character.rightFoot.Swinging, "Latest queued foot input replaces older reservation without interrupting the active step");
+            Check(session.Character.rightFoot.Swinging, "Off-center weight does not silently block a requested step");
+            Check(session.Character.leftFoot.body.bodyType == RigidbodyType2D.Dynamic && session.Character.rightFoot.body.bodyType == RigidbodyType2D.Dynamic, "Both planted and moving feet use dynamic contact physics");
+            yield return Reset(session);
+            session.Character.body.position = new Vector2(1, 5);
+            session.Character.body.linearVelocity = Vector2.zero; session.Character.body.angularVelocity = 0;
+            session.input.automationUpper = 1;
+            yield return new WaitForSeconds(.2f);
+            Check(session.Character.SupportCount == 0 && Mathf.Abs(session.Character.body.linearVelocity.x) < .03f && Mathf.Abs(session.Character.body.angularVelocity) < .1f && session.Character.body.linearVelocity.y < -1.5f,
+                "Unsupported body free-falls; A/D cannot create aerial propulsion or balance torque");
+            yield return Reset(session);
+            session.Character.leftFoot.ResetFoot(new Vector2(1, .12f)); session.Character.rightFoot.ResetFoot(new Vector2(1.1f, .12f));
+            session.Character.body.position = new Vector2(1.7f, 1.8f); session.Character.body.linearVelocity = Vector2.zero;
+            yield return new WaitForSeconds(2.5f);
+            Check(session.State != Kongjwi.SessionState.Playing, "Weight outside a narrow support base topples without automatic upright recovery");
+            yield return Reset(session); yield return new WaitForSeconds(.2f);
+            float plantedX = session.Character.leftFoot.body.position.x;
+            session.Character.leftFoot.body.AddForce(Vector2.right * 2.5f, ForceMode2D.Impulse);
+            yield return new WaitForSeconds(.12f);
+            Check(session.Character.leftFoot.body.position.x > plantedX + .025f, $"Planted foot yields to a lateral impulse instead of snapping back to a fixed anchor: dx={session.Character.leftFoot.body.position.x-plantedX:0.000}");
+            foreach (float stepInterval in new[] { .15f, .35f, .75f })
+            {
             yield return Reset(session);
             int nextSide = 0, completedSteps = 0; bool wasSwinging = false;
-            float deadline = Time.time + 45, requestAfter = Time.time + .12f, controlAfter = 0;
+            float deadline = Time.time + 70, requestAfter = Time.time + .12f, controlAfter = 0;
             float startX = session.Character.body.position.x;
             while (session.State == Kongjwi.SessionState.Playing && Time.time < deadline && completedSteps < 8)
             {
@@ -73,17 +91,18 @@ namespace Kongjwi.Editor
                 float desiredLean = -Mathf.Clamp((targetX - actor.CenterOfMass.x) * 1.2f - body.linearVelocity.x * .7f, -.15f, .18f);
                 float angle = Mathf.DeltaAngle(0, body.rotation) * Mathf.Deg2Rad;
                 float torque = (angle - desiredLean) * 120 + body.angularVelocity * Mathf.Deg2Rad * 25;
-                if (Time.time >= controlAfter) { session.input.automationUpper = Mathf.Abs(torque) < 1.5f ? 0 : Mathf.Sign(torque); controlAfter = Time.time + .1f; }
+                if (Time.time >= controlAfter) { session.input.automationUpper = Mathf.Abs(torque) < 2 ? 0 : Mathf.Sign(torque); controlAfter = Time.time + .1f; }
                 if (wasSwinging && !actor.Walking) { if (actor.leftFoot.Grounded && actor.rightFoot.Grounded) completedSteps++; requestAfter = Time.time + .12f; }
                 wasSwinging = actor.Walking;
-                if (!actor.Walking && Time.time >= requestAfter && Mathf.Abs(body.angularVelocity) < 60)
+                if (!actor.Walking && Time.time >= requestAfter && Mathf.Abs(body.angularVelocity) < 60 && actor.CenterOfMass.x >= stance.body.position.x - .1f)
                 {
-                    if (actor.RequestStepForTest(nextSide, .35f)) { nextSide = 1 - nextSide; wasSwinging = true; }
+                    if (actor.RequestStepForTest(nextSide, stepInterval)) { nextSide = 1 - nextSide; wasSwinging = true; }
                 }
                 yield return new WaitForFixedUpdate();
             }
             Check(session.State == Kongjwi.SessionState.Playing && completedSteps >= 6 && session.Character.body.position.x > startX + 1.5f,
-                $"Coordinated flat-ground steps: steps={completedSteps}, x={session.Character.body.position.x:0.00}, y={session.Character.body.position.y:0.00}, angle={session.Character.body.rotation:0.0}, state={session.State}, L={session.Character.leftFoot.body.position}/{session.Character.leftFoot.Grounded}, R={session.Character.rightFoot.body.position}/{session.Character.rightFoot.Grounded}");
+                $"Coordinated flat-ground steps interval={stepInterval:0.00}: steps={completedSteps}, x={session.Character.body.position.x:0.00}, y={session.Character.body.position.y:0.00}, angle={session.Character.body.rotation:0.0}, state={session.State}, L={session.Character.leftFoot.body.position}/{session.Character.leftFoot.Grounded}, R={session.Character.rightFoot.body.position}/{session.Character.rightFoot.Grounded}");
+            }
             Check(BalanceSettings.Stars(0) == 0 && BalanceSettings.Stars(40) == 2 && BalanceSettings.Stars(80) == 3, "Existing water-star rules unchanged");
             session.LoadStage(4, true); yield return null; session.Begin(); session.Fall("Validation"); yield return new WaitForSeconds(1.5f);
             Check(session.Swapped, "Final-stage role swap unchanged");

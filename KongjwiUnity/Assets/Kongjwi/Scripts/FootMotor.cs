@@ -10,10 +10,6 @@ namespace Kongjwi
         public float footRadius = .12f;
         public bool Swinging { get; private set; }
         public bool Grounded { get; private set; }
-        public float LandedAt { get; private set; } = -10;
-        public float LandingStrength { get; private set; }
-        public int CompletedSteps { get; private set; }
-        public float SwingProgress => Swinging ? Mathf.Clamp01(elapsed / Mathf.Max(.1f, duration * 2)) : 0;
         [System.NonSerialized] public BalanceCharacter owner;
         public Vector2 Target { get; private set; }
         Vector2 from;
@@ -21,8 +17,19 @@ namespace Kongjwi
         enum Phase { Planted, Lifting, Reaching, Lowering, Falling }
         Phase phase;
         float lastTrip = -10;
-        readonly RaycastHit2D[] sweepHits = new RaycastHit2D[8];
         public bool Blocked { get; private set; }
+        public void SetSimulation(bool active)
+        {
+            body.simulated = active;
+            if (active) MakeDynamic();
+        }
+        void MakeDynamic()
+        {
+            body.bodyType = RigidbodyType2D.Dynamic; body.gravityScale = 1;
+            body.mass = owner ? owner.settings.movingFootMass : .18f;
+            body.linearDamping = .25f; body.constraints = RigidbodyConstraints2D.FreezeRotation;
+            body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+        }
         public bool TestGround(Vector2 at, out Vector2 point)
         {
             var hit = Physics2D.Raycast(at + Vector2.up * 2, Vector2.down, 5, groundMask);
@@ -32,22 +39,19 @@ namespace Kongjwi
         public void ResetFoot(Vector2 at)
         {
             Swinging = false; Blocked = false; elapsed = 0; phase = Phase.Planted;
-            LandedAt = -10; LandingStrength = 0; CompletedSteps = 0;
             body.bodyType = RigidbodyType2D.Kinematic; body.gravityScale = 0;
             Grounded = TestGround(at, out var onGround);
             body.position = Grounded ? onGround : at;
             body.linearVelocity = Vector2.zero;
             Target = body.position;
+            if (owner && owner.Active) MakeDynamic();
         }
         public void Swing(Vector2 target, float seconds, float height)
         {
             from = body.position; Target = target; duration = Mathf.Max(.1f, seconds);
             lift = height; elapsed = 0; Swinging = true; Grounded = false; Blocked = false;
             phase = Phase.Lifting;
-            body.bodyType = RigidbodyType2D.Dynamic; body.gravityScale = 1;
-            body.mass = owner ? owner.settings.movingFootMass : .18f;
-            body.linearDamping = .25f; body.constraints = RigidbodyConstraints2D.FreezeRotation;
-            body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+            MakeDynamic();
         }
         bool ContactAt(Vector2 at, out Vector2 contact)
         {
@@ -57,29 +61,11 @@ namespace Kongjwi
             contact = hit ? hit.point + Vector2.up * footRadius : at;
             return hit && hit.normal.y >= normal && Mathf.Abs(contact.y - at.y) <= probe;
         }
-        bool SweepTo(Vector2 next, out Vector2 stopped, out bool landed)
-        {
-            Vector2 movement = next - body.position;
-            stopped = next; landed = false;
-            if (movement.sqrMagnitude < .000001f) return false;
-            var filter = new ContactFilter2D { useLayerMask = true, layerMask = groundMask, useTriggers = false };
-            int count = Physics2D.CircleCast(body.position, footRadius * .94f, movement.normalized, filter, sweepHits, movement.magnitude);
-            float nearest = float.PositiveInfinity;
-            for (int i = 0; i < count; i++)
-            {
-                var hit = sweepHits[i];
-                if (Vector2.Dot(movement, hit.normal) >= -.00001f || hit.distance >= nearest) continue;
-                nearest = hit.distance; stopped = hit.centroid + hit.normal * .008f;
-                landed = hit.normal.y >= (owner ? owner.settings.contactNormalMinimum : .55f);
-            }
-            return nearest < float.PositiveInfinity;
-        }
         public void Tick(float dt)
         {
             if (Grounded)
             {
-                if (ContactAt(body.position, out var contact)) body.MovePosition(Target);
-                else { Grounded = false; phase = Phase.Falling; body.bodyType = RigidbodyType2D.Dynamic; body.gravityScale = 1; }
+                if (!ContactAt(body.position, out var contact)) { Grounded = false; phase = Phase.Falling; }
                 return;
             }
             if (Swinging)
@@ -117,15 +103,9 @@ namespace Kongjwi
             for (int i = 0; i < collision.contactCount; i++)
             {
                 if (collision.GetContact(i).normal.y < owner.settings.contactNormalMinimum) continue;
-                LandingStrength = Mathf.Clamp01(Mathf.Abs(body.linearVelocity.y) / 2);
-                CompletedSteps++;
-                LandedAt = Time.time;
-                Target = body.position; body.linearVelocity = Vector2.zero;
-                body.bodyType = RigidbodyType2D.Kinematic; body.gravityScale = 0;
+                Target = body.position;
                 Grounded = true; Swinging = false; phase = Phase.Planted;
-                owner.session.sound.Play(GameSound.Step, .35f + LandingStrength * .35f);
-                owner.session.followCamera.LandingPulse(.35f + LandingStrength * .65f);
-                break;
+                owner.session.sound.Play(GameSound.Step, .5f); break;
             }
         }
         void OnCollisionEnter2D(Collision2D contact)

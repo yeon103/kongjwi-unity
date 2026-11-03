@@ -47,6 +47,7 @@ namespace Kongjwi
         public void SetActive(bool active)
         {
             Active = active; body.simulated = active;
+            leftFoot.SetSimulation(active); rightFoot.SetSimulation(active);
             if (active && !inertiaInitialized)
             {
                 body.inertia = Mathf.Max(.08f, body.inertia) * settings.bodyInertiaScale;
@@ -60,7 +61,7 @@ namespace Kongjwi
         }
         public void RequestStep(int side)
         {
-            if (!Active || session.State != SessionState.Playing) return;
+            if (!Active || session.State != SessionState.Playing || (queued >= 0 && Walking)) return;
             float stride = lastInput < 0 ? settings.firstStride : settings.Stride(Time.time - lastInput);
             lastInput = Time.time;
             if (Walking || !CanStartStep(side)) { queued = side; queuedStride = stride; return; }
@@ -71,13 +72,13 @@ namespace Kongjwi
         {
             var foot = side == 0 ? leftFoot : rightFoot;
             var other = side == 0 ? rightFoot : leftFoot;
-            float prediction = Mathf.Max(0, body.linearVelocity.x) * settings.landingPrediction;
-            float x = Mathf.Clamp(other.body.position.x + stride + prediction, Hip.x + .05f, Hip.x + settings.maxFootReach);
+            float x = Mathf.Clamp(other.body.position.x + stride, Hip.x - settings.maxFootReach, Hip.x + settings.maxFootReach);
             foot.TestGround(new Vector2(x, Hip.y - settings.legLength), out var target);
             float t = Mathf.InverseLerp(settings.minStride, settings.maxStride, stride);
             foot.Swing(target, Mathf.Lerp(settings.minStepDuration, settings.maxStepDuration, t), Mathf.Lerp(settings.minFootLift, settings.maxFootLift, t));
             LastStride = stride; LastFoot = side;
-            // Sound is emitted by actual landing, rather than once here and again on contact.
+            // No artificial rotation impulse: shifting foot support produces the wobble.
+            session.sound.Play(GameSound.Step, .45f + t * .25f);
         }
         void FixedUpdate()
         {
@@ -98,15 +99,8 @@ namespace Kongjwi
             {
                 if (leftSupport) SupportLeg(leftFoot, supports);
                 if (rightSupport) SupportLeg(rightFoot, supports);
-                // The player's lean drives a small ground reaction. No attraction to a foot midpoint.
-                float lean = -Mathf.Sin(body.rotation * Mathf.Deg2Rad);
-                body.AddForce(Vector2.right * lean * settings.leanAcceleration * body.mass);
-                body.AddForce(Vector2.left * body.linearVelocity.x * settings.stanceDrag);
-                float speedLimit = Walking ? Mathf.Min(settings.maximumWalkingSpeed, settings.singleSupportSpeed) : settings.maximumWalkingSpeed;
-                float excessSpeed = Mathf.Max(0, Mathf.Abs(body.linearVelocity.x) - speedLimit);
-                body.AddForce(Vector2.left * Mathf.Sign(body.linearVelocity.x) * excessSpeed * settings.stanceSpeedBrake * body.mass);
+                // Translation comes from contact reactions and leg muscles, never a lean-based propulsion force.
             }
-            float angle = Mathf.DeltaAngle(0, body.rotation) * Mathf.Deg2Rad;
             // A/D apply counter-torque. Releasing both keys never sets an upright target.
             float control = supports > 0 ? -input.Upper * settings.inertialSteeringTorque : 0;
             body.AddTorque(control - body.angularVelocity * Mathf.Deg2Rad * settings.releaseAngularDrag);
@@ -119,19 +113,26 @@ namespace Kongjwi
             Vector2 delta = Hip - foot.body.position;
             float length = Mathf.Max(.01f, delta.magnitude);
             Vector2 axis = delta / length;
-            float axialSpeed = Vector2.Dot(body.GetPointVelocity(Hip), axis);
+            Vector2 relativeVelocity = body.GetPointVelocity(Hip) - foot.body.linearVelocity;
+            float axialSpeed = Vector2.Dot(relativeVelocity, axis);
             float force = ((settings.legLength - length) * settings.legAxialSpring - axialSpeed * settings.legAxialDamping) / supports;
-            force = Mathf.Clamp(force, -settings.legTensionLimit, settings.maxSupportForce / supports);
+            force = Mathf.Clamp(force, 0, settings.maxSupportForce / supports);
             Vector2 reaction = axis * force;
-            reaction.x *= settings.lateralLegReaction;
+            float legAngle = Mathf.Atan2(-axis.x, axis.y) * Mathf.Rad2Deg;
+            float error = Mathf.DeltaAngle(legAngle, body.rotation) * Mathf.Deg2Rad;
+            float legAngularVelocity = (delta.x * relativeVelocity.y - delta.y * relativeVelocity.x) / (length * length);
+            float motor = Mathf.Clamp(error * settings.stanceAngularSpring + (body.angularVelocity * Mathf.Deg2Rad - legAngularVelocity) * settings.stanceAngularDamping,
+                -settings.maximumStanceTorque, settings.maximumStanceTorque) / supports;
+            reaction += new Vector2(-axis.y, axis.x) * (motor / length);
             body.AddForceAtPosition(reaction, Hip);
+            body.AddTorque(-motor);
+            foot.body.AddForce(-reaction);
         }
         bool CanSupport(FootMotor foot) => foot.Grounded && Hip.y > foot.body.position.y + .15f && Vector2.Distance(Hip, foot.body.position) < settings.legLength * settings.legReachMultiplier;
         bool CanStartStep(int side)
         {
             var stance = side == 0 ? rightFoot : leftFoot;
-            if (!stance.Grounded) return false;
-            return CenterOfMass.x >= stance.body.position.x - settings.weightTransferWindow;
+            return stance.Grounded;
         }
         void OnCollisionStay2D(Collision2D collision)
         {

@@ -7,12 +7,7 @@ namespace Kongjwi
     public static class SuppliedArt
     {
         static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
-        static readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
-        public static Texture2D Texture(string name)
-        {
-            if (!textures.TryGetValue(name, out var texture)) { texture = Resources.Load<Texture2D>("UserArt/" + name); textures[name] = texture; }
-            return texture;
-        }
+        public static Texture2D Texture(string name) => Resources.Load<Texture2D>("UserArt/" + name);
         public static Sprite Sprite(string name)
         {
             if (sprites.TryGetValue(name, out var result)) return result;
@@ -56,12 +51,6 @@ namespace Kongjwi
         public BalanceCharacter character;
         readonly Mesh[] meshes=new Mesh[2]; readonly GameObject[] legs=new GameObject[2];
         Material material; Sprite torsoSprite;
-        Material markerMaterial;
-        Transform torsoTransform;
-        readonly LineRenderer[] footRings = new LineRenderer[2], targetRings = new LineRenderer[2];
-        [Range(0, .08f)] public float landingDip = .035f;
-        public Color leftFootColor = new Color(.13f, .53f, .64f);
-        public Color rightFootColor = new Color(.87f, .48f, .23f);
         void Start()
         {
             foreach(var sr in character.GetComponentsInChildren<SpriteRenderer>())sr.enabled=false;
@@ -70,54 +59,20 @@ namespace Kongjwi
             var t=SuppliedArt.Texture("Character");
             torsoSprite=UnityEngine.Sprite.Create(t,new Rect(0,t.height-1140,t.width,1140),new Vector2(.5f,0),500);
             var torso=new GameObject("Supplied Kongjwi upper body");torso.transform.SetParent(transform,false);torso.transform.localPosition=new Vector3(0,-.65f,0);
-            torsoTransform = torso.transform;
             var view=torso.AddComponent<SpriteRenderer>();view.sprite=torsoSprite;view.sortingOrder=12;
             material=new Material(Shader.Find("Sprites/Default"));material.mainTexture=t;
-            markerMaterial = new Material(Shader.Find("Sprites/Default"));
             for(int i=0;i<2;i++)
             {
                 legs[i]=new GameObject(i==0?"Supplied left leg":"Supplied right leg");
                 legs[i].transform.SetParent(transform,false);
                 meshes[i]=new Mesh();legs[i].AddComponent<MeshFilter>().sharedMesh=meshes[i];
                 var r=legs[i].AddComponent<MeshRenderer>();r.sharedMaterial=material;r.sortingOrder=10+i;
-                footRings[i] = MakeRing("Foot contact " + i);
-                targetRings[i] = MakeRing("Planned landing " + i);
             }
         }
         void LateUpdate()
         {
             if(meshes[0]==null)return;
             Draw(0,character.leftFoot.transform.position);Draw(1,character.rightFoot.transform.position);
-            float age = Time.time - Mathf.Max(character.leftFoot.LandedAt, character.rightFoot.LandedAt);
-            float dip = age < .22f ? Mathf.Sin(Mathf.Clamp01(age / .22f) * Mathf.PI) * landingDip : 0;
-            torsoTransform.localPosition = new Vector3(0, -.65f - dip, 0);
-            DrawFootFeedback(0, character.leftFoot, leftFootColor);
-            DrawFootFeedback(1, character.rightFoot, rightFootColor);
-        }
-        LineRenderer MakeRing(string label)
-        {
-            var go = new GameObject(label); go.transform.SetParent(transform, false);
-            var line = go.AddComponent<LineRenderer>(); line.sharedMaterial = markerMaterial;
-            line.useWorldSpace = true; line.loop = true; line.positionCount = 24;
-            line.startWidth = line.endWidth = .035f; line.sortingOrder = 4;
-            return line;
-        }
-        void Ring(LineRenderer line, Vector2 at, float width, Color color)
-        {
-            line.startColor = line.endColor = color;
-            for(int i=0;i<24;i++) { float a=i*Mathf.PI*2/24; line.SetPosition(i,new Vector3(at.x+Mathf.Cos(a)*width*.5f,at.y+Mathf.Sin(a)*.035f,-.1f)); }
-        }
-        void DrawFootFeedback(int side, FootMotor foot, Color color)
-        {
-            bool playing = character.session.State == SessionState.Playing;
-            footRings[side].enabled = playing && foot.Grounded;
-            targetRings[side].enabled = playing && foot.Swinging;
-            float age = Time.time - foot.LandedAt;
-            float pulse = age < .25f ? 1 - Mathf.Clamp01(age/.25f) : 0;
-            var contactColor = color; contactColor.a = .6f + pulse*.35f;
-            Ring(footRings[side], foot.body.position + Vector2.down*.09f, .42f + pulse*.18f, contactColor);
-            var targetColor = color; targetColor.a = .45f + Mathf.Sin(Time.time*9)*.12f;
-            Ring(targetRings[side], foot.Target + Vector2.down*.09f, .42f, targetColor);
         }
         void Draw(int side,Vector2 foot)
         {
@@ -139,6 +94,6 @@ namespace Kongjwi
             for(int i=0;i<3;i++){int b=i*6,n=i*2;tri[b]=n;tri[b+1]=n+2;tri[b+2]=n+1;tri[b+3]=n+1;tri[b+4]=n+2;tri[b+5]=n+3;}
             meshes[side].vertices=v;meshes[side].uv=uv;meshes[side].triangles=tri;meshes[side].RecalculateBounds();
         }
-        void OnDestroy(){foreach(var m in meshes)if(m)Destroy(m);if(material)Destroy(material);if(markerMaterial)Destroy(markerMaterial);if(torsoSprite)Destroy(torsoSprite);}
+        void OnDestroy(){foreach(var m in meshes)if(m)Destroy(m);if(material)Destroy(material);if(torsoSprite)Destroy(torsoSprite);}
     }
 }

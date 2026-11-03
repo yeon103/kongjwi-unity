@@ -1,0 +1,15 @@
+PASS Existing scene, prefab and five stage references remain connected
+PASS Initial two-foot standing remains playable
+PASS Release retains angular momentum: -5.3 -> -6.7 deg
+PASS Opposite upper-body input brakes the existing rotation
+PASS Off-center weight does not silently block a requested step
+PASS Both planted and moving feet use dynamic contact physics
+PASS Unsupported body free-falls; A/D cannot create aerial propulsion or balance torque
+PASS Weight outside a narrow support base topples without automatic upright recovery
+PASS Planted foot yields to a lateral impulse instead of snapping back to a fixed anchor: dx=0.224
+PASS Coordinated flat-ground steps interval=0.15: steps=8, x=3.17, y=1.80, angle=-1.1, state=Playing, L=(3.11, 0.13)/True, R=(3.39, 0.13)/True
+PASS Coordinated flat-ground steps interval=0.35: steps=8, x=3.92, y=1.80, angle=0.4, state=Playing, L=(3.82, 0.13)/True, R=(4.19, 0.13)/True
+PASS Coordinated flat-ground steps interval=0.75: steps=8, x=5.11, y=1.79, angle=0.2, state=Playing, L=(5.20, 0.13)/True, R=(5.77, 0.13)/True
+PASS Existing water-star rules unchanged
+PASS Final-stage role swap unchanged
+PASS Empty water still clears

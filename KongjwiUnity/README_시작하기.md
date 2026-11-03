@@ -1,4 +1,6 @@
-시안 1 소폭 개선판: `Builds/Polish01/Kongjwi.exe` / `Docs/시안1_개선판.md`
+최신 균형 물리 실험판: `Builds/ContactBalance/Kongjwi.exe`
+참고 조사와 새 물리 규칙: `Docs/균형물리_레퍼런스와규칙.md`
+아래 이전 구현 설명보다 위 문서의 새 규칙이 우선합니다.
 
 최신 이미지 적용판: `Builds/SuppliedArt/Kongjwi.exe`
 변경 내용과 조절 위치: `Docs/제공이미지_보행보정.md`

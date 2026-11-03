@@ -22,31 +22,35 @@ namespace Kongjwi
         [Header("레퍼런스 보행 / Planted feet + whole-body balance")]
         [Min(1)] public float legAxialSpring = 240;
         [Min(0)] public float legAxialDamping = 22;
-        [Min(0)] public float legTensionLimit = 12;
-        [Range(0, 1)] public float lateralLegReaction = .35f;
-        [Min(0)] public float balanceControlTorque = 42;
-        [Min(0)] public float balanceAngularDamping = 7;
-        [Range(5, 40)] public float maximumControlLean = 26;
-        [Min(0)] public float leanAcceleration = 14;
-        [Min(0)] public float stanceDrag = 3;
-        [Range(0, .8f)] public float landingPrediction = .45f;
-        [Min(.2f)] public float maximumWalkingSpeed = 1.1f;
-        [Min(0)] public float stanceSpeedBrake = 16;
+        [HideInInspector] public float legTensionLimit = 12;
+        [HideInInspector] public float lateralLegReaction = .35f;
+        [Header("접지 기반 다리 근육 / Contact-based leg muscles")]
+        [Min(0)] public float stanceAngularSpring = 65;
+        [Min(0)] public float stanceAngularDamping = 9;
+        [Min(0)] public float maximumStanceTorque = 35;
+        [HideInInspector] public float balanceControlTorque = 42;
+        [HideInInspector] public float balanceAngularDamping = 7;
+        [HideInInspector] public float maximumControlLean = 26;
+        [HideInInspector] public float leanAcceleration = 14;
+        [HideInInspector] public float stanceDrag = 3;
+        [HideInInspector] public float landingPrediction = .45f;
+        [HideInInspector] public float maximumWalkingSpeed = 1.1f;
+        [HideInInspector] public float stanceSpeedBrake = 16;
         [Range(.01f, .2f)] public float contactProbe = .055f;
         [Range(0, 1)] public float contactNormalMinimum = .55f;
         [Range(1, 1.5f)] public float legReachMultiplier = 1.18f;
         [Header("평지 보행 실험 / Inertia and weight transfer")]
-        [Min(0)] public float inertialSteeringTorque = 18;
-        [Min(0)] public float releaseAngularDrag = 10;
+        [Min(0)] public float inertialSteeringTorque = 32;
+        [Min(0)] public float releaseAngularDrag = 3;
         [Min(1)] public float bodyInertiaScale = 5;
-        [Min(.1f)] public float singleSupportSpeed = .6f;
-        [Range(.05f, .5f)] public float weightTransferWindow = .18f;
+        [HideInInspector] public float singleSupportSpeed = .6f;
+        [HideInInspector] public float weightTransferWindow = .18f;
         [Min(.01f)] public float movingFootMass = .18f;
         [Min(1)] public float footMuscleSpring = 65;
         [Min(0)] public float footMuscleDamping = 6;
         [Min(1)] public float maximumFootMuscleForce = 14;
         [Min(1)] public float swingLegTether = 55;
-        [Range(0, 1)] public float footReaction = .15f;
+        [Range(0, 1)] public float footReaction = 1;
         [Header("입력 간격 → 보폭 / No rhythm window")]
         [Min(.05f)] public float minStride = .2f;
         [Min(.1f)] public float maxStride = .85f;
