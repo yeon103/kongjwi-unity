@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c0731f2c1af35d40bc0b423e91a5119, type: 3}
+  m_Name: BalanceSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Kongjwi.BalanceSettings
+  bodyMass: 2.8
+  legLength: 1.35
+  hipOffset: -0.45
+  verticalSpring: 170
+  verticalDamping: 24
+  horizontalSpring: 32
+  horizontalDamping: 10
+  maxSupportForce: 180
+  upperTorque: 12
+  passiveUprightTorque: 4
+  angularDamping: 1.8
+  leanCenterOffset: 0.14
+  minStride: 0.2
+  maxStride: 0.85
+  stridePerSecond: 0.5
+  firstStride: 0.42
+  minStepDuration: 0.28
+  maxStepDuration: 0.56
+  minFootLift: 0.15
+  maxFootLift: 0.65
+  maxFootReach: 1
+  spillAngle: 16
+  spillRate: 14
+  sloshSpring: 12
+  sloshDamping: 3
+  fallContactDelay: 0.14
+  fallY: -3
+  fallAnimationSeconds: 1.1
+  toadImpulse: 2
+  toadTorque: 1.1
+  toadLaunch: {x: 5, y: 9}

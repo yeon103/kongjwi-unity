@@ -1,0 +1,19 @@
+EDITOR NOTE Unity editor search indexing exception (outside game code)
+PASS Scene references and five stages
+PASS Star thresholds including empty water
+PASS Continuous input interval changes stride
+PASS Standing remains playable for 3 seconds
+PASS Physical foot/toad collision launches toad and applies trip impulse
+PASS Two-foot balance can recover after a toad impact
+PASS An airborne foot provides no ghost support
+PASS Actual body-ground collision causes a fall
+PASS Stage 1 completion: state=Cleared, x=13.23, y=1.63, angle=-24.5, left=(13.87, 0.12)/True, right=(13.03, 0.12)/True
+PASS Stage 2 completion: state=Cleared, x=17.42, y=1.80, angle=13.0, left=(17.22, 0.12)/True, right=(17.54, 0.49)/False
+PASS Stage 3 completion: state=Cleared, x=21.43, y=1.81, angle=9.4, left=(21.30, 0.12)/True, right=(21.32, 0.52)/False
+PASS Stage 4 completion: state=Cleared, x=25.28, y=1.65, angle=-18.0, left=(24.67, 0.12)/True, right=(25.58, 0.12)/True
+PASS Stage 5 completion: state=Cleared, x=29.29, y=1.65, angle=-17.4, left=(29.59, 0.12)/True, right=(28.68, 0.12)/True
+PASS Final-stage first fall swaps roles
+PASS Final-stage second fall restores roles
+PASS Empty water clears with zero stars
+PASS Pause
+PASS Resume

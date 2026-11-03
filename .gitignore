@@ -1,0 +1,14 @@
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/KongjwiUnity/
+/KongjwiUnity/[Ll]ibrary/
+/KongjwiUnity/[Tt]emp/
+/KongjwiUnity/[Oo]bj/
+/KongjwiUnity/[Bb]uilds/
+/KongjwiUnity/[Ll]ogs/
+/KongjwiUnity/[Uu]ser[Ss]ettings/
+/KongjwiUnity/.vs/
+/KongjwiUnity/*.csproj
+/KongjwiUnity/*.sln
