@@ -25,8 +25,8 @@ namespace Kongjwi
         [HideInInspector] public float legTensionLimit = 12;
         [HideInInspector] public float lateralLegReaction = .35f;
         [Header("접지 기반 다리 근육 / Contact-based leg muscles")]
-        [Min(0)] public float stanceAngularSpring = 65;
-        [Min(0)] public float stanceAngularDamping = 9;
+        [Min(0)] public float stanceAngularSpring = 55;
+        [Min(0)] public float stanceAngularDamping = 12;
         [Min(0)] public float maximumStanceTorque = 35;
         [HideInInspector] public float balanceControlTorque = 42;
         [HideInInspector] public float balanceAngularDamping = 7;
@@ -40,9 +40,9 @@ namespace Kongjwi
         [Range(0, 1)] public float contactNormalMinimum = .55f;
         [Range(1, 1.5f)] public float legReachMultiplier = 1.18f;
         [Header("평지 보행 실험 / Inertia and weight transfer")]
-        [Min(0)] public float inertialSteeringTorque = 32;
+        [Min(0)] public float inertialSteeringTorque = 38;
         [Min(0)] public float releaseAngularDrag = 3;
-        [Min(1)] public float bodyInertiaScale = 5;
+        [Min(1)] public float bodyInertiaScale = 7;
         [HideInInspector] public float singleSupportSpeed = .6f;
         [HideInInspector] public float weightTransferWindow = .18f;
         [Min(.01f)] public float movingFootMass = .18f;

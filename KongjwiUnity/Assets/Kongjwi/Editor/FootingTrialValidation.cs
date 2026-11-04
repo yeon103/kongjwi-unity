@@ -76,6 +76,38 @@ namespace Kongjwi.Editor
             session.Character.leftFoot.body.AddForce(Vector2.right * 2.5f, ForceMode2D.Impulse);
             yield return new WaitForSeconds(.12f);
             Check(session.Character.leftFoot.body.position.x > plantedX + .025f, $"Planted foot yields to a lateral impulse instead of snapping back to a fixed anchor: dx={session.Character.leftFoot.body.position.x-plantedX:0.000}");
+            foreach (int direction in new[] { 1, -1 })
+            {
+            foreach (int recoveryMode in new[] { 1, 0, -1 })
+            {
+                yield return Reset(session);
+                var recoveryActor = session.Character; var recoveryBody = recoveryActor.body;
+                recoveryActor.leftFoot.ResetFoot(new Vector2(.65f, .12f));
+                recoveryActor.rightFoot.ResetFoot(new Vector2(1.35f, .12f));
+                recoveryBody.position = new Vector2(1 + direction * .35f, 1.78f);
+                recoveryBody.rotation = -30 * direction;
+                recoveryBody.linearVelocity = new Vector2(.6f * direction, 0); recoveryBody.angularVelocity = -65 * direction;
+                float recoveryDeadline = Time.time + 6, nextRecoveryControl = Time.time + .25f;
+                float peakTilt = 30;
+                while (session.State == Kongjwi.SessionState.Playing && Time.time < recoveryDeadline)
+                {
+                    peakTilt = Mathf.Max(peakTilt, Mathf.Abs(Mathf.DeltaAngle(0, recoveryBody.rotation)));
+                    float midpoint = (recoveryActor.leftFoot.body.position.x + recoveryActor.rightFoot.body.position.x) * .5f;
+                    float targetLean = -Mathf.Clamp((midpoint-recoveryActor.CenterOfMass.x)*1.3f-recoveryBody.linearVelocity.x*.7f,-.24f,.24f);
+                    float recoveryTorque = (Mathf.DeltaAngle(0,recoveryBody.rotation)*Mathf.Deg2Rad-targetLean)*120 + recoveryBody.angularVelocity*Mathf.Deg2Rad*25;
+                    if (Time.time >= nextRecoveryControl)
+                    {
+                        session.input.automationUpper = recoveryMode == 1 ? (Mathf.Abs(recoveryTorque)<8 ? 0 : Mathf.Sign(recoveryTorque)) : recoveryMode == 0 ? 0 : direction;
+                        if (recoveryMode == 1 && Time.time >= recoveryDeadline - 1) session.input.automationUpper = 0;
+                        nextRecoveryControl = Time.time + .1f;
+                    }
+                    yield return new WaitForFixedUpdate();
+                }
+                bool saved = session.State == Kongjwi.SessionState.Playing && Mathf.Abs(Mathf.DeltaAngle(0,recoveryBody.rotation)) < 12 && Mathf.Abs(recoveryBody.angularVelocity)<35 && Mathf.Abs(recoveryBody.linearVelocity.x)<.35f && recoveryActor.SupportCount > 0;
+                Check(recoveryMode == 1 ? saved : session.State != Kongjwi.SessionState.Playing,
+                    $"Edge recovery direction={direction} mode={recoveryMode} saved={saved} state={session.State} peakTilt={peakTilt:0.0} x={recoveryBody.position.x:0.00} angle={recoveryBody.rotation:0.0} angular={recoveryBody.angularVelocity:0.0}");
+            }
+            }
             foreach (float stepInterval in new[] { .15f, .35f, .75f })
             {
             yield return Reset(session);
