@@ -76,6 +76,30 @@ namespace Kongjwi.Editor
             session.Character.leftFoot.body.AddForce(Vector2.right * 2.5f, ForceMode2D.Impulse);
             yield return new WaitForSeconds(.12f);
             Check(session.Character.leftFoot.body.position.x > plantedX + .025f, $"Planted foot yields to a lateral impulse instead of snapping back to a fixed anchor: dx={session.Character.leftFoot.body.position.x-plantedX:0.000}");
+            float[] wobbleScores = new float[2];
+            float configuredAssist = session.Character.settings.balanceAssist;
+            for (int assistMode = 0; assistMode < 2; assistMode++)
+            {
+                yield return Reset(session);
+                var actor = session.Character;
+                actor.settings.balanceAssist = assistMode;
+                actor.leftFoot.ResetFoot(new Vector2(.65f, .12f));
+                actor.rightFoot.ResetFoot(new Vector2(1.35f, .12f));
+                actor.body.position = new Vector2(1, 1.78f);
+                actor.body.rotation = 8;
+                actor.body.linearVelocity = Vector2.zero;
+                actor.body.angularVelocity = 25;
+                float until = Time.time + 2;
+                while (Time.time < until && session.State == Kongjwi.SessionState.Playing)
+                {
+                    wobbleScores[assistMode] += (Mathf.Abs(Mathf.DeltaAngle(0, actor.body.rotation)) + Mathf.Abs(actor.body.angularVelocity) * .2f) * Time.fixedDeltaTime;
+                    yield return new WaitForFixedUpdate();
+                }
+                if (session.State != Kongjwi.SessionState.Playing) wobbleScores[assistMode] += 1000;
+                if (assistMode == 1) Check(session.State == Kongjwi.SessionState.Playing, "Small grounded wobble remains standing while upper-body keys are released");
+            }
+            session.Character.settings.balanceAssist = configuredAssist;
+            Check(wobbleScores[1] < wobbleScores[0] * .85f, $"Neutral-key wobble burden decreases with assist: off={wobbleScores[0]:0.0}, on={wobbleScores[1]:0.0}");
             foreach (int direction in new[] { 1, -1 })
             {
             foreach (int recoveryMode in new[] { 1, 0, -1 })

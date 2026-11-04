@@ -24,6 +24,11 @@ MonoBehaviour:
   passiveUprightTorque: 4
   angularDamping: 1.8
   leanCenterOffset: 0.14
+  balanceAssist: 1
+  assistSpring: 18
+  assistDamping: 10
+  assistMaxTorque: 6
+  assistFadeAngle: 25
   minStride: 0.2
   maxStride: 0.85
   stridePerSecond: 0.5

@@ -101,12 +101,27 @@ namespace Kongjwi
                 if (rightSupport) SupportLeg(rightFoot, supports);
                 // Translation comes from contact reactions and leg muscles, never a lean-based propulsion force.
             }
-            // A/D apply counter-torque. Releasing both keys never sets an upright target.
+            // Manual counter-torque takes priority; assistance only catches small grounded wobbles.
             float control = supports > 0 ? -input.Upper * settings.inertialSteeringTorque : 0;
-            body.AddTorque(control - body.angularVelocity * Mathf.Deg2Rad * settings.releaseAngularDrag);
+            body.AddTorque(control + GentleAssistTorque() - body.angularVelocity * Mathf.Deg2Rad * settings.releaseAngularDrag);
             if (session.CurrentStage.wind > 0) body.AddForce(Vector2.right * Mathf.Sin(Time.time * 1.7f) * session.CurrentStage.wind);
             if (body.position.y < settings.fallY) session.Fall("구멍에 빠졌어요!");
             water.Tick(dt);
+        }
+        float GentleAssistTorque()
+        {
+            if (SupportCount == 0 || settings.balanceAssist <= 0) return 0;
+            float angle = Mathf.DeltaAngle(0, body.rotation);
+            float tiltWeight = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(10, settings.assistFadeAngle, Mathf.Abs(angle)));
+            float outside = Mathf.Max(SupportLeft - CenterOfMass.x, CenterOfMass.x - SupportRight, 0);
+            float contactWeight = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.08f, .32f, outside));
+            float inputWeight = 1 - Mathf.Clamp01(Mathf.Abs(input.Upper));
+            float midpoint = (SupportLeft + SupportRight) * .5f;
+            float desiredAngle = Mathf.Clamp((CenterOfMass.x - midpoint) * .8f + body.linearVelocity.x * .45f, -.12f, .12f);
+            float torque = (desiredAngle - angle * Mathf.Deg2Rad) * settings.assistSpring
+                - body.angularVelocity * Mathf.Deg2Rad * settings.assistDamping;
+            return Mathf.Clamp(torque, -settings.assistMaxTorque, settings.assistMaxTorque)
+                * settings.balanceAssist * tiltWeight * contactWeight * inputWeight;
         }
         void SupportLeg(FootMotor foot, int supports)
         {

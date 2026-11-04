@@ -1,4 +1,6 @@
-자연 회복 조정판: `Builds/EdgeRecovery/Kongjwi.exe` / `Docs/자연회복_조정.md`
+약한 균형 보정판: `Builds/GentleAssist/Kongjwi.exe` / `Docs/약한균형보정.md`
+
+이전 자연 회복 조정판: `Builds/EdgeRecovery/Kongjwi.exe` / `Docs/자연회복_조정.md`
 
 최신 균형 물리 실험판: `Builds/ContactBalance/Kongjwi.exe`
 참고 조사와 새 물리 규칙: `Docs/균형물리_레퍼런스와규칙.md`

@@ -43,6 +43,12 @@ namespace Kongjwi
         [Min(0)] public float inertialSteeringTorque = 38;
         [Min(0)] public float releaseAngularDrag = 3;
         [Min(1)] public float bodyInertiaScale = 7;
+        [Header("약한 균형 보정 / Gentle grounded assist")]
+        [Range(0, 1)] public float balanceAssist = 1;
+        [Min(0)] public float assistSpring = 18;
+        [Min(0)] public float assistDamping = 10;
+        [Min(0)] public float assistMaxTorque = 6;
+        [Range(5, 40)] public float assistFadeAngle = 25;
         [HideInInspector] public float singleSupportSpeed = .6f;
         [HideInInspector] public float weightTransferWindow = .18f;
         [Min(.01f)] public float movingFootMass = .18f;
