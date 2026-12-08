@@ -21,3 +21,5 @@ MonoBehaviour:
   swapOnFall: 1
   wind: 0.35
   sky: {r: 0.91, g: 0.94, b: 0.86, a: 1}
+  menuNote: "\uC804\uBD80 \u00B7 \uC5ED\uD560 \uAD50\uB300"
+  cardColor: {r: 0.82, g: 0.77, b: 0.93, a: 1}

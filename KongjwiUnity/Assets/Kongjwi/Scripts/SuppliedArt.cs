@@ -3,10 +3,11 @@ using UnityEngine;
 
 namespace Kongjwi
 {
-    // Uses the supplied PNGs directly. No generated or repainted replacement art.
+    // Runtime art uses project PNGs; gameplay colliders are unchanged by artwork swaps.
     public static class SuppliedArt
     {
         static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
+        static Sprite tiledGround;
         public static Texture2D Texture(string name) => Resources.Load<Texture2D>("UserArt/" + name);
         public static Sprite Sprite(string name)
         {
@@ -27,11 +28,38 @@ namespace Kongjwi
             var pscale=parent?parent.lossyScale:Vector3.one;
             renderer.transform.localScale=new Vector3(size.x/s.bounds.size.x/Mathf.Abs(pscale.x),size.y/s.bounds.size.y/Mathf.Abs(pscale.y),1);
         }
+        public static void FitTerrain(SpriteRenderer renderer)
+        {
+            // Keep the source's pixel aspect and border thickness. Only the middle
+            // repeats; stretching a whole platform makes every stone flat and wide.
+            var texture = Texture("Ground");
+            if (!texture || !renderer.sprite) return;
+            if (!tiledGround)
+                tiledGround = UnityEngine.Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
+                    new Vector2(.5f,.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(32,12,32,12));
+            var scale = renderer.transform.localScale;
+            Vector2 original = Vector2.Scale(renderer.sprite.bounds.size, new Vector2(Mathf.Abs(scale.x),Mathf.Abs(scale.y)));
+            float height = Mathf.Max(original.y, .8f);
+            float uniform = height / tiledGround.bounds.size.y;
+            renderer.transform.localPosition += Vector3.down * ((height-original.y)*.5f);
+            renderer.sprite = tiledGround;
+            renderer.color = Color.white;
+            renderer.drawMode = SpriteDrawMode.Tiled;
+            renderer.tileMode = SpriteTileMode.Continuous;
+            renderer.size = new Vector2(original.x/uniform, tiledGround.bounds.size.y);
+            renderer.transform.localScale = new Vector3(uniform,uniform,1);
+        }
         public static void Apply(BalanceCharacter character, GameObject environment)
         {
             if(Texture("Character") && !character.GetComponent<UserCharacterArt>()) character.gameObject.AddComponent<UserCharacterArt>().character=character;
+            ApplyScenery(environment);
+        }
+        // 땅·돌·두꺼비 그림만 바꾼다. 끝없는 길은 새 조각을 붙일 때마다 이것만 부른다.
+        public static void ApplyScenery(GameObject environment)
+        {
             foreach(var toad in environment.GetComponentsInChildren<ToadObstacle>())
             {
+                if(toad.transform.Find("Supplied toad art"))continue;
                 foreach(var sr in toad.GetComponentsInChildren<SpriteRenderer>())sr.enabled=false;
                 var go=new GameObject("Supplied toad art");go.transform.SetParent(toad.transform,false);
                 var view=go.AddComponent<SpriteRenderer>();view.sprite=Sprite("ToadIdle");view.sortingOrder=5;
@@ -40,9 +68,11 @@ namespace Kongjwi
             }
             foreach(var sr in environment.GetComponentsInChildren<SpriteRenderer>())
             {
-                if(sr.name.StartsWith("Stone"))Fit(sr,"Rock");
-                else if(sr.name=="Earth")Fit(sr,"Ground");
-                else if(sr.name.StartsWith("Ramp") || sr.name=="Gentle slope")Fit(sr,"Slope");
+                if(sr.name.StartsWith("Hill ") || sr.name=="Sun" || sr.name=="Grass")sr.enabled=false;
+                else if(sr.drawMode==SpriteDrawMode.Tiled || (sr.sprite && sr.sprite==Sprite("Rock")))continue;
+                else if(sr.name.StartsWith("Stone"))Fit(sr,"Rock");
+                else if(sr.name=="Earth")FitTerrain(sr);
+                else if(sr.name.StartsWith("Ramp") || sr.name=="Gentle slope")FitTerrain(sr);
             }
         }
     }
@@ -51,48 +81,124 @@ namespace Kongjwi
         public BalanceCharacter character;
         readonly Mesh[] meshes=new Mesh[2]; readonly GameObject[] legs=new GameObject[2];
         Material material; Sprite torsoSprite;
+        const int LegRows = 113;
+        readonly Vector3[][] vertices = new Vector3[2][];
+        readonly float[][] rowWidths = new float[2][];
+        SpriteRenderer torsoView;
+        Vector3 torsoRest, torsoScale;
+        // Written each frame by GameFeel: jar tremble and landing squash on top of the rest pose.
+        [System.NonSerialized] public Vector3 feelOffset;
+        [System.NonSerialized] public Vector3 feelScale = Vector3.one;
         void Start()
         {
             foreach(var sr in character.GetComponentsInChildren<SpriteRenderer>())sr.enabled=false;
             character.visual.leftLeg.enabled=character.visual.rightLeg.enabled=false;
             foreach(var foot in new[]{character.leftFoot,character.rightFoot})foreach(var sr in foot.GetComponentsInChildren<SpriteRenderer>())sr.enabled=false;
-            var t=SuppliedArt.Texture("Character");
-            torsoSprite=UnityEngine.Sprite.Create(t,new Rect(0,t.height-1140,t.width,1140),new Vector2(.5f,0),500);
-            var torso=new GameObject("Supplied Kongjwi upper body");torso.transform.SetParent(transform,false);torso.transform.localPosition=new Vector3(0,-.65f,0);
-            var view=torso.AddComponent<SpriteRenderer>();view.sprite=torsoSprite;view.sortingOrder=12;
+            // 고른 옷 색으로 다시 칠한 그림(없으면 원본).
+            var t=CostumeBaker.Current(SuppliedArt.Texture("Character"));
+            float torsoHeight=t.height*(1140f/1599);
+            torsoSprite=UnityEngine.Sprite.Create(t,new Rect(0,t.height-torsoHeight,t.width,torsoHeight),new Vector2(.5f,0),500*t.width/747f);
+            var view=character.visual.artworkTorso;
+            if(!view)
+            {
+                var torso=new GameObject("Supplied Kongjwi upper body");torso.transform.SetParent(transform,false);torso.transform.localPosition=new Vector3(0,-.65f,0);
+                view=torso.AddComponent<SpriteRenderer>();view.sortingOrder=12;
+            }
+            view.sprite=torsoSprite;view.enabled=true;
+            torsoView=view;torsoRest=view.transform.localPosition;torsoScale=view.transform.localScale;
             material=new Material(Shader.Find("Sprites/Default"));material.mainTexture=t;
             for(int i=0;i<2;i++)
             {
-                legs[i]=new GameObject(i==0?"Supplied left leg":"Supplied right leg");
-                legs[i].transform.SetParent(transform,false);
-                meshes[i]=new Mesh();legs[i].AddComponent<MeshFilter>().sharedMesh=meshes[i];
-                var r=legs[i].AddComponent<MeshRenderer>();r.sharedMaterial=material;r.sortingOrder=10+i;
+                var filter=i==0?character.visual.artworkLeftLeg:character.visual.artworkRightLeg;
+                if(!filter)
+                {
+                    var node=new GameObject(i==0?"Supplied left leg":"Supplied right leg");
+                    node.transform.SetParent(transform,false);
+                    filter=node.AddComponent<MeshFilter>();
+                    node.AddComponent<MeshRenderer>().sortingOrder=10+i;
+                }
+                legs[i]=filter.gameObject;
+                meshes[i]=new Mesh();filter.sharedMesh=meshes[i];
+                legs[i].GetComponent<MeshRenderer>().sharedMaterial=material;
+                PrepareLeg(i,t);
             }
+        }
+        void PrepareLeg(int side, Texture2D texture)
+        {
+            vertices[side] = new Vector3[LegRows*2];
+            rowWidths[side] = new float[LegRows];
+            var uv = new Vector2[LegRows*2];
+            var triangles = new int[(LegRows-1)*6];
+            var pixels = texture.GetPixels32();
+            int divider = Mathf.RoundToInt(texture.width*390f/747f);
+            for (int row=0;row<LegRows;row++)
+            {
+                float referenceY = Mathf.Lerp(1142,1582,row/(float)(LegRows-1));
+                int y = Mathf.Clamp(Mathf.RoundToInt((1-referenceY/1599f)*texture.height),0,texture.height-1);
+                // Above the exposed legs, the skirt is a single alpha island.
+                // Take the leg boundary just below it and tuck the seam behind the skirt.
+                int scanY = Mathf.Min(y,Mathf.RoundToInt((1-1160f/1599f)*texture.height));
+                int first = side==0 ? 0 : divider, last = side==0 ? divider : texture.width;
+                int lo=last,hi=first;
+                for(int x=first;x<last;x++)if(pixels[scanY*texture.width+x].a>128){lo=Mathf.Min(lo,x);hi=Mathf.Max(hi,x);}
+                if(lo>=hi){lo=side==0?Mathf.RoundToInt(texture.width*.22f):Mathf.RoundToInt(texture.width*.65f);hi=lo+Mathf.RoundToInt(texture.width*.07f);}
+                lo=Mathf.Max(first,lo-3);hi=Mathf.Min(last-1,hi+3);
+                // Use the torso's exact horizontal pixel scale, including transparent padding.
+                rowWidths[side][row]=(hi-lo)*747f/texture.width/500f;
+                uv[row*2]=new Vector2(lo/(float)texture.width,1-referenceY/1599f);
+                uv[row*2+1]=new Vector2(hi/(float)texture.width,1-referenceY/1599f);
+                if(row==LegRows-1)continue;
+                int n=row*2,b=row*6;
+                triangles[b]=n;triangles[b+1]=n+2;triangles[b+2]=n+1;
+                triangles[b+3]=n+1;triangles[b+4]=n+2;triangles[b+5]=n+3;
+            }
+            meshes[side].vertices=vertices[side];meshes[side].uv=uv;meshes[side].triangles=triangles;
         }
         void LateUpdate()
         {
             if(meshes[0]==null)return;
+            if(torsoView && character.session)
+            {
+                float start=character.session.CryStartedAt;
+                float sob=start>=0?Mathf.Abs(Mathf.Sin((Time.unscaledTime-start)*17f))*.045f:0;
+                torsoView.transform.localPosition=torsoRest+Vector3.up*sob+feelOffset;
+                torsoView.transform.localScale=Vector3.Scale(torsoScale,feelScale);
+            }
             Draw(0,character.leftFoot.transform.position);Draw(1,character.rightFoot.transform.position);
         }
         void Draw(int side,Vector2 foot)
         {
             Vector2 hip=character.Hip+(Vector2)transform.right*(side==0?-.12f:.12f);
-            var delta=foot-hip;float length=delta.magnitude;
-            // Both knees bend forward. Opposite knee directions caused the old broken-waist silhouette.
-            var knee=(hip+foot)*.5f+Vector2.right*Mathf.Sqrt(Mathf.Max(0,.72f*.72f-length*length*.25f))*.55f;
-            Vector2[] centers={hip,knee,Vector2.Lerp(knee,foot,.8f),foot+Vector2.down*.1f};
-            float[] widths={.21f,.19f,.18f,.27f};
-            Vector2[] source=side==0?new[]{new Vector2(280,1120),new Vector2(260,1245),new Vector2(155,1435),new Vector2(140,1565)}:new[]{new Vector2(435,1135),new Vector2(460,1290),new Vector2(473,1475),new Vector2(490,1565)};
-            float[] sourceWidths=side==0?new[]{90f,80,90,100}:new[]{95f,80,95,105};
-            var v=new Vector3[8];var uv=new Vector2[8];var tri=new int[18];
-            var t=SuppliedArt.Texture("Character");
-            for(int i=0;i<4;i++)for(int j=0;j<2;j++)
+            SolveLeg(hip, foot, character.visual.artworkLegSegmentLength, out var knee, out foot);
+            Vector2 ankle=foot+Vector2.up*.12f;
+            for(int i=0;i<LegRows;i++)
             {
-                v[i*2+j]=transform.InverseTransformPoint(centers[i]+Vector2.right*(j-.5f)*widths[i]);
-                uv[i*2+j]=new Vector2((source[i].x+j*sourceWidths[i])/t.width,1-source[i].y/t.height);
+                float t=i/(float)(LegRows-1);
+                // Dense cross sections follow the limb perpendicular to its direction.
+                // The boot remains upright and keeps its original height instead of stretching.
+                Vector2 center,tangent;
+                if(t<.34f){center=Vector2.Lerp(hip,knee,t/.34f);tangent=knee-hip;}
+                else if(t<.76f){center=Vector2.Lerp(knee,ankle,(t-.34f)/.42f);tangent=ankle-knee;}
+                else{center=Vector2.Lerp(ankle,foot-Vector2.up*.09f,(t-.76f)/.24f);tangent=Vector2.down;}
+                Vector2 across=tangent.sqrMagnitude>.000001f?new Vector2(-tangent.y,tangent.x).normalized:Vector2.right;
+                for(int j=0;j<2;j++)
+                    vertices[side][i*2+j]=legs[side].transform.InverseTransformPoint(center+across*(j-.5f)*rowWidths[side][i]);
             }
-            for(int i=0;i<3;i++){int b=i*6,n=i*2;tri[b]=n;tri[b+1]=n+2;tri[b+2]=n+1;tri[b+3]=n+1;tri[b+4]=n+2;tri[b+5]=n+3;}
-            meshes[side].vertices=v;meshes[side].uv=uv;meshes[side].triangles=tri;meshes[side].RecalculateBounds();
+            meshes[side].vertices=vertices[side];meshes[side].RecalculateBounds();
+        }
+        public static void SolveLeg(Vector2 hip, Vector2 target, float segment, out Vector2 knee, out Vector2 ankle)
+        {
+            Vector2 delta=target-hip;
+            Vector2 direction=delta.sqrMagnitude>.000001f?delta.normalized:Vector2.down;
+            float distance=Mathf.Min(delta.magnitude, segment*2);
+            ankle=hip+direction*distance;
+            // This is a side-view drawing: forcing both segments to stay fully extended
+            // when the foot comes close makes the knee jut out like a right angle.
+            Vector2 normal=new Vector2(-direction.y,direction.x);
+            float availableBend=Mathf.Sqrt(Mathf.Max(0,segment*segment-distance*distance*.25f));
+            float softBend=Mathf.Min(availableBend,distance*.16f,segment*.18f);
+            float facing=Mathf.Clamp(-direction.y*2f,-1f,1f);
+            knee=(hip+ankle)*.5f+normal*(softBend*facing);
         }
         void OnDestroy(){foreach(var m in meshes)if(m)Destroy(m);if(material)Destroy(material);if(torsoSprite)Destroy(torsoSprite);}
     }

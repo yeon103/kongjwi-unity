@@ -1,0 +1,35 @@
+settings windForce=2.5 restStride=2.2 spillAngle=16
+--- 1. ideal bot (no reaction delay): can every stage be finished, and does anything get stuck?
+WALK careful stage=1 result=Cleared reason='호흡 맞출 준비됐어?' x=13.5/14 steps=36 water=100 peakTilt=4 missteps=0 stars=3
+WALK long stage=1 result=Cleared reason='호흡 맞출 준비됐어?' x=13.5/14 steps=29 water=100 peakTilt=3 missteps=0 stars=3
+WALK short stage=1 result=Cleared reason='호흡 맞출 준비됐어?' x=13.5/14 steps=41 water=100 peakTilt=4 missteps=0 stars=3
+WALK careful stage=2 result=Cleared reason='호흡 맞출 준비됐어?' x=17.5/18 steps=49 water=100 peakTilt=5 missteps=0 stars=3
+WALK long stage=2 result=Cleared reason='호흡 맞출 준비됐어?' x=17.5/18 steps=39 water=100 peakTilt=3 missteps=0 stars=3
+WALK short stage=2 result=Cleared reason='호흡 맞출 준비됐어?' x=17.5/18 steps=53 water=100 peakTilt=4 missteps=0 stars=3
+WALK careful stage=3 result=Cleared reason='호흡 맞출 준비됐어?' x=21.5/22 steps=60 water=100 peakTilt=4 missteps=2 stars=3
+WALK long stage=3 result=Cleared reason='호흡 맞출 준비됐어?' x=21.5/22 steps=49 water=100 peakTilt=4 missteps=3 stars=3
+WALK short stage=3 result=Cleared reason='호흡 맞출 준비됐어?' x=21.5/22 steps=66 water=100 peakTilt=4 missteps=3 stars=3
+WALK careful stage=4 result=Cleared reason='호흡 맞출 준비됐어?' x=25.5/26 steps=72 water=100 peakTilt=4 missteps=2 stars=3
+WALK long stage=4 result=Cleared reason='호흡 맞출 준비됐어?' x=25.5/26 steps=59 water=100 peakTilt=4 missteps=1 stars=3
+WALK short stage=4 result=Cleared reason='호흡 맞출 준비됐어?' x=25.5/26 steps=80 water=100 peakTilt=4 missteps=3 stars=3
+WALK careful stage=5 result=Cleared reason='호흡 맞출 준비됐어?' x=29.5/30 steps=83 water=100 peakTilt=4 missteps=3 stars=3
+WALK long stage=5 result=Cleared reason='호흡 맞출 준비됐어?' x=29.5/30 steps=68 water=100 peakTilt=3 missteps=4 stars=3
+WALK short stage=5 result=Cleared reason='호흡 맞출 준비됐어?' x=29.5/30 steps=91 water=100 peakTilt=4 missteps=4 stars=3
+--- 1b. one deliberate step into the first hole, then step the hanging foot back out
+WALK misstep-recover stage=3 result=Cleared reason='호흡 맞출 준비됐어?' x=21.5/22 steps=59 water=100 peakTilt=4 missteps=3 stars=3
+WALK misstep-recover stage=4 result=Cleared reason='호흡 맞출 준비됐어?' x=25.5/26 steps=73 water=100 peakTilt=6 missteps=2 stars=3
+WALK misstep-recover stage=5 result=Cleared reason='호흡 맞출 준비됐어?' x=29.5/30 steps=83 water=100 peakTilt=4 missteps=2 stars=3
+--- 2. delayed bot: how far does a late, heavy-handed upper body get, with and without the steering ramp?
+WALK delayed ramp=0 stage=1 result=Cleared reason='호흡 맞출 준비됐어?' x=13.4/14 steps=45 water=88 peakTilt=25 missteps=0 stars=3
+WALK delayed ramp=0 stage=2 result=Cleared reason='호흡 맞출 준비됐어?' x=17.4/18 steps=64 water=85 peakTilt=25 missteps=0 stars=3
+WALK delayed ramp=0 stage=3 result=Falling reason='아이쿠, 콩쥐 꽈당!' x=12.7/22 steps=49 water=100 peakTilt=17 missteps=1 stars=3
+WALK delayed ramp=0 stage=4 result=Falling reason='아이쿠, 콩쥐 꽈당!' x=4.7/26 steps=17 water=79 peakTilt=70 missteps=0 stars=3
+WALK delayed ramp=0 stage=5 result=Falling reason='아이쿠, 콩쥐 꽈당!' x=2.0/30 steps=9 water=81 peakTilt=71 missteps=0 stars=3
+WALK delayed ramp=0.15 stage=1 result=Cleared reason='호흡 맞출 준비됐어?' x=13.4/14 steps=44 water=98 peakTilt=20 missteps=0 stars=3
+WALK delayed ramp=0.15 stage=2 result=Cleared reason='호흡 맞출 준비됐어?' x=17.5/18 steps=63 water=99 peakTilt=20 missteps=0 stars=3
+WALK delayed ramp=0.15 stage=3 result=Falling reason='아이쿠, 콩쥐 꽈당!' x=19.3/22 steps=73 water=79 peakTilt=69 missteps=3 stars=3
+WALK delayed ramp=0.15 stage=4 result=Falling reason='아이쿠, 콩쥐 꽈당!' x=20.6/26 steps=76 water=76 peakTilt=70 missteps=2 stars=3
+WALK delayed ramp=0.15 stage=5 result=Falling reason='아이쿠, 콩쥐 꽈당!' x=11.2/30 steps=44 water=81 peakTilt=90 missteps=2 stars=3
+--- 3. wind on stage 4: hands off, then steering with a reaction delay
+WIND stage=4 force=2.5 steer=False seconds=4.5 result=Falling peakTilt=95.0 peakWindN=0.86 water=82 drift=2.26
+WIND stage=4 force=2.5 steer=True seconds=40.0 result=Playing peakTilt=17.9 peakWindN=0.87 water=100 drift=-0.34

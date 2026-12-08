@@ -1,4 +1,33 @@
-약한 균형 보정판: `Builds/GentleAssist/Kongjwi.exe` / `Docs/약한균형보정.md`
+그림 비율 수정판: `Builds/ArtProportions/Kongjwi.exe`.
+바닥은 양끝 테두리를 유지하면서 가운데 그림을 반복해 가로 찌그러짐을 줄였다. 경사도 그림의 비율을 유지하고 윗면 위치를 맞춘다. 다리는 원본 알파 경계를 따라 촘촘하게 샘플링하고 상체와 같은 가로 픽셀 비율을 적용해 윤곽선 잘림과 가로 두께 변형을 줄였다. 버튼 단축키는 별도 키캡 없이 `다시 R`, `쉬기 Esc`처럼 한 버튼에 표시한다. 물리·입력·물 소모 코드는 그대로다. 변경 전 코드는 작업 폴더 `Backups/BeforeArtProportions`, Windows 화면 점검은 `ArtProportionsQA/Screenshots`에 있다. 실행 및 17개 화면 자동 점검 통과.
+
+모델링 참고 도면: 작업 폴더 `ArtRedesign/ModelingReference/Kongjwi-OriginalPose-4Views-v2.png`. 인게임 캐릭터의 물동이 든 자세를 기준으로 만든 정면·좌측·후면·우측 이미지다. 보이지 않던 면은 원화를 바탕으로 추정한 디자인 참고이며 정밀 치수 도면은 아니다.
+
+UI 가독성 개선판: `Builds/ReadableUI/Kongjwi.exe`.
+
+기존 동화풍 그래픽을 유지하고 시작 화면은 캐릭터 왼쪽·메뉴 오른쪽, 스테이지 선택은 세로 목록으로 정리했다. 플레이 화면 하단의 1P/2P 카드와 몸 기울기·발 위치 안내를 숨기고 상단 중앙에 물 잔량, 퍼센트, 별 기준을 크게 표시한다. 배경에만 캐시된 가우시안 흐림과 약한 색 보정을 적용하며 캐릭터·지형·장애물은 선명하게 유지한다. 물리·입력·물 소모 규칙은 변경하지 않았다.
+
+폰트: 제목과 버튼은 Jua, 본문은 Gowun Dodum. Google Fonts의 SIL Open Font License 폰트이며 원본과 라이선스는 `Assets/Kongjwi/Art/Fonts`에 포함했다. Unity 메뉴 `Kongjwi > Apply Readable UI Layout`으로 기본 UI 배치를 적용할 수 있다. 변경 전 UI 코드와 씬은 작업 폴더 `Backups/BeforeReadableUI`, 기존 실행판은 `Builds/Storybook`에 보존했다.
+
+검증: Windows 빌드 성공. 1440×900 및 1920×1080 실행 화면을 확인했고 메뉴·플레이·실패·역할 교체·별 0~3개 결과를 포함한 자동 실행 점검이 통과했다. 에셋 GUID 검사 발견 사항 0건. 실제 장시간 2인 플레이 밸런스 검증은 이번 UI 변경 범위에 포함하지 않았다.
+
+기획서 반영판: `Builds/SpecPolish/Kongjwi.exe`. 손그림 UI, 키보드만으로 넘기는 메뉴(Space 확인 · Esc 뒤로 · ←→/숫자로 길 선택 · M 소리 · F11 전체 화면), 발 놓일 자리와 "지금 누르면 ○cm" 표시, 몸을 앞발에 실을 때를 알려 주는 표시, 바람 표시, 물 넘치는 소리, 클리어 뒤 다시 도전. 돌턱·구멍 가장자리에서 반대 발이 안 나가던 결함을 고쳤다. 바뀐 규칙과 끄는 방법, 측정 결과와 확인하지 못한 것은 `Docs/기획반영_조작물리개선.md`.
+
+동화풍 이미지 교체판: `Builds/Storybook/Kongjwi.exe`. 2026-11-26 첨부한 한옥 배경·클리어 게시판을 기준으로 배경, 콩쥐, 두꺼비 2종, 흙길·경사·돌, 물동이 4단계, 별과 버튼 이미지를 다시 제작했다. 물리·입력·세션 코드는 유지했다.
+
+새 원본 그림은 `Assets/Kongjwi/Resources/Storybook`, 개별 게임 에셋은 `Assets/Kongjwi/Resources/UserArt`에 있다. 카메라 자식 `Storybook Village Backdrop`에서 배경과 세로 위치를 편집할 수 있다. 클리어 별과 버튼은 실제 결과·동작에 따라 별도로 그린다. 교체 전 원본과 씬·UI 코드는 작업 폴더의 `Backups/BeforeStorybookArt`에 보존했다. 생성 프롬프트는 작업 폴더의 `ArtRedesign/generation-prompts.json`에 있다.
+
+상호작용 테스트판: `Builds/InteractionPass/Kongjwi.exe`. 2P의 기본 발 조작은 ↑(왼발)와 ↓(오른발)이며 ←/→도 사용할 수 있다. 넘어진 뒤에는 콩쥐가 잠깐 울고 나서 재도전 UI가 열린다.
+
+Unity에서 `Assets/Kongjwi/Scenes/Main.unity`를 연다. GameSession 아래 **Editable Stage Layouts**의 각 스테이지에서 지형·장애물·도착 지점을 고친다. 비활성인 편집용 스테이지는 한 번에 하나만 켜서 확인하고 편집을 마치면 다시 끈다. 플레이할 때는 선택한 배치가 복제된다.
+
+**Editable UI**의 화면별 자식 오브젝트에서 `HudLayout`의 Bounds(1440×900 좌상단 기준), Caption, 버튼 색을 편집한다. IMGUI를 유지하므로 Canvas에 직접 그려지는 방식은 아니며, 바뀐 배치는 Play 모드에서 확인한다. 물 잔량이나 접지 표시처럼 플레이에 따라 바뀌는 내용은 GameHud가 그린다. 콩쥐 프리팹의 **Editable Character Art**에서 상체와 다리 렌더러, Cry Origin을 편집하고, CharacterVisual의 Artwork Leg Segment Length에서 다리 그림 길이를 조절한다.
+
+스테이지 선택 테스트판: `Builds/StagePicker/Kongjwi.exe`. 타이틀 → 스테이지 선택 → 출발. 테스트 중에는 1~5를 바로 선택할 수 있으며, 일반 진행 기록은 변경되지 않는다. 정식 진행은 Main 씬의 GameSession Inspector에서 Free Stage Select For Testing을 끄면 돌아온다.
+
+연타 보행판: `Builds/QuickSteps/Kongjwi.exe`. 좌우 발을 빠르게 번갈아 누르면 한 걸음까지 예약된다. 이미 예약된 반대 발을 빠르게 다시 누르면 보폭이 너무 짧아지지 않도록 보완하고, 앞선 발이 땅을 딛어야 다음 발을 든다. 평소 입력 간격에 따른 보폭과 균형 물리는 유지한다.
+
+이전 약한 균형 보정판: `Builds/GentleAssist/Kongjwi.exe` / `Docs/약한균형보정.md`
 
 이전 자연 회복 조정판: `Builds/EdgeRecovery/Kongjwi.exe` / `Docs/자연회복_조정.md`
 

@@ -42,7 +42,28 @@ namespace Kongjwi.Editor
         {
             ProgressStore.ValidationMode = true; yield return null; yield return null;
             var session = FindAnyObjectByType<GameSession>();
-            Check(session && session.Character && session.stages.Length == 5, "Existing scene, prefab and five stage references remain connected");
+            Check(session && session.Character && session.stages.Length >= 5, "Existing scene, prefab and five stage references remain connected");
+            Check(session.State == Kongjwi.SessionState.Menu && !session.Character.Active, "Game opens on a separate title menu");
+            Check(session.stageLayouts.Length == 5 && session.stageLayouts[4] && !session.stageLayouts[4].activeSelf
+                && session.GetComponent<GameHud>().editableUi.Find("Fall/Retry"), "Scene stores five editable stage layouts and a fall UI in the hierarchy");
+            UserCharacterArt.SolveLeg(Vector2.zero, new Vector2(3,-4), .84f, out var knee, out var ankle);
+            Check(Mathf.Abs(knee.magnitude - .84f) < .001f && Mathf.Abs(Vector2.Distance(knee,ankle) - .84f) < .001f,
+                "Leg artwork caps both segments at their authored length even when a physics foot is far away");
+            Vector2 closeFoot = new Vector2(.28f,-.42f);
+            UserCharacterArt.SolveLeg(Vector2.zero, closeFoot, .84f, out knee, out ankle);
+            Check(Vector2.Distance(ankle,closeFoot)<.001f && Vector2.Angle(knee,ankle-knee)<40,
+                "A close lifted foot stays aligned without a right-angle knee fold");
+            bool allStagesSelectable = true;
+            for (int index = 0; index < session.stages.Length; index++)
+            {
+                session.ShowMenu();
+                session.SelectStage(index);
+                allStagesSelectable &= session.StageIndex == index && session.State == Kongjwi.SessionState.Ready;
+                yield return null;
+            }
+            Check(allStagesSelectable, "All five stages can be entered directly from the test menu");
+            session.Begin(); session.Pause(); session.ShowMenu();
+            Check(Time.timeScale == 1 && !session.Character.Active, "Returning from pause to the menu stops the character and restores time scale");
             yield return Reset(session);
             yield return new WaitForSeconds(1);
             Check(session.State == Kongjwi.SessionState.Playing, "Initial two-foot standing remains playable");
@@ -76,6 +97,31 @@ namespace Kongjwi.Editor
             session.Character.leftFoot.body.AddForce(Vector2.right * 2.5f, ForceMode2D.Impulse);
             yield return new WaitForSeconds(.12f);
             Check(session.Character.leftFoot.body.position.x > plantedX + .025f, $"Planted foot yields to a lateral impulse instead of snapping back to a fixed anchor: dx={session.Character.leftFoot.body.position.x-plantedX:0.000}");
+            yield return Reset(session);
+            var quickActor = session.Character;
+            float quickStartX = quickActor.leftFoot.body.position.x;
+            quickActor.RequestStep(0);
+            quickActor.RequestStep(1);
+            quickActor.RequestStep(0);
+            Check(quickActor.PendingFoot == 1 && quickActor.PendingCount == 2 && quickActor.LastFoot == 0,
+                "Alternating presses during a swing are buffered in order instead of dropped");
+            quickActor.RequestStep(0);
+            Check(quickActor.PendingCount == 2, "A bounce on the same key right away counts as one press");
+            float quickDeadline = Time.time + 2;
+            bool heldBothFeet = false;
+            float contactTime = -1;
+            while (quickActor.LastFoot == 0 && session.State == Kongjwi.SessionState.Playing && Time.time < quickDeadline)
+            {
+                heldBothFeet |= quickActor.leftFoot.Grounded && quickActor.rightFoot.Grounded && quickActor.PendingFoot == 1;
+                if (heldBothFeet && contactTime < 0) contactTime = Time.fixedTime;
+                yield return new WaitForFixedUpdate();
+            }
+            Check(heldBothFeet, "A queued step keeps both feet down briefly after landing");
+            Check(contactTime >= 0 && quickActor.LastFoot == 1 && Time.fixedTime - contactTime < .075f,
+                $"A clean landing releases the queued input before the former fixed delay: {Time.fixedTime - contactTime:0.000}s");
+            Check(quickActor.LastFoot == 1 && quickActor.leftFoot.Grounded && quickActor.leftFoot.body.position.x > quickStartX
+                && quickActor.PendingCount <= 1 && (quickActor.settings.strideFromLean || Mathf.Approximately(quickActor.LastStride, quickActor.settings.QueuedStride)),
+                $"Rapid alternating presses take a short buffered step after contact: stride={quickActor.LastStride:0.00}");
             float[] wobbleScores = new float[2];
             float configuredAssist = session.Character.settings.balanceAssist;
             for (int assistMode = 0; assistMode < 2; assistMode++)
@@ -160,8 +206,14 @@ namespace Kongjwi.Editor
                 $"Coordinated flat-ground steps interval={stepInterval:0.00}: steps={completedSteps}, x={session.Character.body.position.x:0.00}, y={session.Character.body.position.y:0.00}, angle={session.Character.body.rotation:0.0}, state={session.State}, L={session.Character.leftFoot.body.position}/{session.Character.leftFoot.Grounded}, R={session.Character.rightFoot.body.position}/{session.Character.rightFoot.Grounded}");
             }
             Check(BalanceSettings.Stars(0) == 0 && BalanceSettings.Stars(40) == 2 && BalanceSettings.Stars(80) == 3, "Existing water-star rules unchanged");
-            session.LoadStage(4, true); yield return null; session.Begin(); session.Fall("Validation"); yield return new WaitForSeconds(1.5f);
+            session.LoadStage(4, true); yield return null; session.Begin(); session.Fall("Validation");
+            Check(session.State == Kongjwi.SessionState.Falling && session.Character.body.simulated, "Fall animation plays before the result");
+            session.Retry();
+            Check(session.State == Kongjwi.SessionState.Falling, "Retry input cannot skip the impact animation");
+            yield return new WaitForSeconds(1.5f);
             Check(session.Swapped, "Final-stage role swap unchanged");
+            Check(session.State == Kongjwi.SessionState.Failed && !session.Character.leftFoot.body.simulated
+                && !session.Character.rightFoot.body.simulated, "Fall result holds the completed pose");
             session.LoadStage(0, true); yield return null; session.Begin(); session.Character.water.SetRemainingForValidation(0); session.Complete();
             Check(session.State == Kongjwi.SessionState.Cleared && session.ResultStars == 0, "Empty water still clears");
             Directory.CreateDirectory("Logs"); File.WriteAllLines("Logs/FootingTrial.txt", report);

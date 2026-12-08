@@ -1,0 +1,35 @@
+PASS Existing scene, prefab and five stage references remain connected
+PASS Game opens on a separate title menu
+PASS Scene stores five editable stage layouts and a fall UI in the hierarchy
+PASS Leg artwork caps both segments at their authored length even when a physics foot is far away
+PASS All five stages can be entered directly from the test menu
+PASS Returning from pause to the menu stops the character and restores time scale
+PASS Initial two-foot standing remains playable
+PASS Release retains angular momentum: -4.8 -> -6.5 deg
+PASS Opposite upper-body input brakes the existing rotation
+PASS Off-center weight does not silently block a requested step
+PASS Both planted and moving feet use dynamic contact physics
+PASS Unsupported body free-falls; A/D cannot create aerial propulsion or balance torque
+PASS Weight outside a narrow support base topples without automatic upright recovery
+PASS Planted foot yields to a lateral impulse instead of snapping back to a fixed anchor: dx=0.213
+PASS Mashing the swinging foot cannot overwrite the opposite-foot reservation
+PASS A queued step keeps both feet down briefly after landing
+PASS A clean landing releases the queued input before the former fixed delay: 0.020s
+PASS Rapid alternating presses produce one short follow-up after contact: stride=0.32
+PASS Small grounded wobble remains standing while upper-body keys are released
+PASS Neutral-key wobble burden decreases with assist: off=38.6, on=9.4
+PASS Edge recovery direction=1 mode=1 saved=True state=Playing peakTilt=33.0 x=0.95 angle=-0.1 angular=0.0
+PASS Edge recovery direction=1 mode=0 saved=False state=Falling peakTilt=113.4 x=3.59 angle=-115.4 angular=-95.7
+PASS Edge recovery direction=1 mode=-1 saved=False state=Falling peakTilt=112.2 x=3.25 angle=-112.7 angular=-24.4
+PASS Edge recovery direction=-1 mode=1 saved=True state=Playing peakTilt=33.0 x=1.07 angle=-0.2 angular=0.2
+PASS Edge recovery direction=-1 mode=0 saved=False state=Falling peakTilt=113.4 x=-1.59 angle=115.4 angular=95.7
+PASS Edge recovery direction=-1 mode=-1 saved=False state=Falling peakTilt=112.2 x=-1.25 angle=112.7 angular=24.4
+PASS Coordinated flat-ground steps interval=0.15: steps=8, x=3.13, y=1.80, angle=1.0, state=Playing, L=(3.12, 0.13)/True, R=(3.39, 0.13)/True
+PASS Coordinated flat-ground steps interval=0.35: steps=8, x=3.84, y=1.80, angle=3.3, state=Playing, L=(3.83, 0.13)/True, R=(4.20, 0.13)/True
+PASS Coordinated flat-ground steps interval=0.75: steps=8, x=5.21, y=1.79, angle=0.0, state=Playing, L=(5.18, 0.13)/True, R=(5.75, 0.13)/True
+PASS Existing water-star rules unchanged
+PASS Fall animation plays before the result
+PASS Retry input cannot skip the impact animation
+PASS Final-stage role swap unchanged
+PASS Fall result holds the completed pose
+PASS Empty water still clears

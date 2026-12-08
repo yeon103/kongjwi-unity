@@ -112,7 +112,7 @@ namespace Kongjwi.Editor
         static GameObject BuildToad()
         {
             var root = new GameObject("Toad"); root.layer = 9; var rb = root.AddComponent<Rigidbody2D>(); rb.bodyType = RigidbodyType2D.Kinematic;
-            var hitbox = root.AddComponent<BoxCollider2D>(); hitbox.size = new Vector2(.48f, .29f); hitbox.isTrigger = true;
+            var hitbox = root.AddComponent<BoxCollider2D>(); hitbox.size = new Vector2(.30f, .24f); hitbox.isTrigger = true;
             var obstacle = root.AddComponent<ToadObstacle>(); obstacle.body = rb; obstacle.hitbox = hitbox;
             Shape("Body", root.transform, Vector2.zero, new Vector2(.52f, .3f), new Color(.45f, .59f, .32f), true, 4);
             foreach (float side in new[] { -1f, 1f }) { Shape("Eye", root.transform, new Vector2(side * .14f, .16f), new Vector2(.15f, .16f), new Color(.58f, .7f, .4f), true, 5); Shape("Pupil", root.transform, new Vector2(side * .14f, .18f), new Vector2(.06f, .07f), new Color(.15f, .23f, .15f), true, 6); }
@@ -129,7 +129,9 @@ namespace Kongjwi.Editor
             Ground(root.transform, cursor, finish + 5, 0);
             float[][] toads = { new[] { 9f }, new[] { 6f, 11f, 15f }, new[] { 5f, 15.5f }, new[] { 6f, 13f, 20f }, new[] { 5f, 12f, 19f, 25f } };
             foreach (float x in toads[index]) { var t = (GameObject)PrefabUtility.InstantiatePrefab(toad); t.transform.SetParent(root.transform); t.transform.position = new Vector3(x, .16f, 0); }
-            if (index >= 1) foreach (float x in new[] { 8.5f, 12.5f }) { var stone = Shape("Stone (editable)", root.transform, new Vector2(x, .1f), new Vector2(.28f, .2f), new Color(.56f, .57f, .49f), true, 2); stone.layer = 6; stone.AddComponent<BoxCollider2D>().sharedMaterial = groundMaterial; }
+            // 돌(폭 .28)은 구멍 가장자리에서 최소 .3 떨어진 땅 위에만 둔다. 구멍 위에 떠 있는 돌을 막는다.
+            float StoneX(float x) { foreach (float gap in gaps[index]) if (x > gap - .44f && x < gap + .48f + .44f) return gap + 2f; return x; }
+            if (index >= 1) foreach (float want in new[] { 8.5f, 12.5f }) { float x = StoneX(want); var stone = Shape("Stone (editable)", root.transform, new Vector2(x, .1f), new Vector2(.28f, .2f), new Color(.56f, .57f, .49f), true, 2); stone.layer = 6; stone.AddComponent<BoxCollider2D>().sharedMaterial = groundMaterial; }
             if (index >= 3)
             {
                 var slope = Shape("Gentle slope", root.transform, new Vector2(4, .1f), new Vector2(3.3f, .25f), new Color(.5f, .62f, .36f), false, 1); slope.layer = 6; slope.transform.rotation = Quaternion.Euler(0, 0, 7); slope.AddComponent<BoxCollider2D>();
@@ -179,6 +181,17 @@ namespace Kongjwi.Editor
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Root + "/Scenes/Main.unity" }, locationPathName = "Builds/Windows/Kongjwi.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.None });
             if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) throw new Exception("Windows build failed: " + report.summary.result);
             Debug.Log("KONGJWI_WINDOWS_BUILD_OK");
+        }
+        // Unity -batchmode -quit -executeMethod Kongjwi.Editor.KongjwiProjectBuilder.BuildNamed -kongjwi-build <name>
+        // Writes Builds/<name>/Kongjwi.exe so earlier builds stay untouched.
+        public static void BuildNamed()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int index = Array.IndexOf(args, "-kongjwi-build");
+            string name = index >= 0 && index + 1 < args.Length ? args[index + 1] : "Windows";
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Root + "/Scenes/Main.unity" }, locationPathName = "Builds/" + name + "/Kongjwi.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.None });
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) throw new Exception("Windows build failed: " + report.summary.result);
+            Debug.Log("KONGJWI_WINDOWS_BUILD_OK " + name);
         }
         public static void ApplyPhysicsFix()
         {

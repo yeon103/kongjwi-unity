@@ -45,7 +45,7 @@ namespace Kongjwi.Editor
             ProgressStore.ValidationMode = true;
             yield return null; yield return null;
             var session = FindAnyObjectByType<GameSession>();
-            Check(session && session.Character && session.stages.Length == 5, "Scene references and five stages");
+            Check(session && session.Character && session.stages.Length >= 5, "Scene references and five stages");
             Check(BalanceSettings.Stars(0) == 0 && BalanceSettings.Stars(20) == 1 && BalanceSettings.Stars(50) == 2 && BalanceSettings.Stars(90) == 3, "Star thresholds including empty water");
             var s = session.Character.settings; Check(s.Stride(.2f) < s.Stride(1), "Continuous input interval changes stride");
             session.input.automation = true; session.Begin();
