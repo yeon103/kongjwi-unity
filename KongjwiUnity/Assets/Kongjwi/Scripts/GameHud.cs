@@ -73,13 +73,15 @@ namespace Kongjwi
         };
         static Default D(float x, float y, float w, float h, string caption = "") => new Default { bounds = new Rect(x, y, w, h), color = Color.white, caption = caption };
 
-        enum Page { Lobby, Modes, Stages, Wardrobe, Records, Attendance }
+        enum Page { Lobby, Modes, Stages, Wardrobe, Records, Attendance, Village }
         Page page;
         public bool ShowingStagePicker { get => page == Page.Stages; set => page = value ? Page.Stages : Page.Lobby; }
 
         readonly Dictionary<int, GUIStyle> styles = new Dictionary<int, GUIStyle>();
         float W, H, ox, oy;
         float windPhase, spillShownUntil, goFlashUntil, resultShownAt;
+        string spillText = "물이 넘쳐요!";
+        Texture2D nightHole;
         SessionState lastState;
         Vector2 lastPointer;
 
@@ -453,7 +455,7 @@ namespace Kongjwi
         void Click() { session.sound.Play(GameSound.Click); }
         void OpenStagePicker()
         {
-            page = session.IsEndless ? Page.Lobby : Page.Stages; focusStage = session.StageIndex;
+            page = session.IsEndless || session.IsDaily ? Page.Lobby : Page.Stages; focusStage = session.StageIndex;
             if (session.State != SessionState.Menu) session.ShowMenu();
         }
         void OpenLobby() { page = Page.Lobby; if (session.State != SessionState.Menu) session.ShowMenu(); }
@@ -492,7 +494,7 @@ namespace Kongjwi
                     if (confirm) ClearPrimary(); else if (back) OpenStagePicker();
                     break;
                 case SessionState.Playing:
-                    if (session.Character && session.Character.water.Spilling) spillShownUntil = Time.unscaledTime + .35f;
+                    if (session.Character && session.Character.water.Troubled) { spillShownUntil = Time.unscaledTime + .35f; spillText = session.Character.water.Warning; }
                     break;
             }
         }
@@ -522,13 +524,57 @@ namespace Kongjwi
         }
 
         // ================================================================ play HUD
-        string StageNumber => session.IsEndless ? "∞" : $"{session.StageIndex + 1}";
+        string StageNumber => session.IsEndless ? "∞" : session.IsDaily ? "오늘" : $"{session.StageIndex + 1}";
+        CargoKind CurrentCargo => session.Character ? session.Character.water.cargo : session.CurrentStage.cargo;
+        string Measure => Cargo.Measure(CurrentCargo);
+        // 밤길: 콩쥐 둘레만 밝고 나머지는 어둡다. 빗길: 빗줄기.
+        void Weather(bool live)
+        {
+            var rules = session.CurrentStage.rules;
+            if (!Repaint) return;
+            if ((rules & GroundRule.Rain) != 0)
+            {
+                var rain = new Color(.85f, .9f, 1f, .45f);
+                for (int i = 0; i < 70; i++)
+                {
+                    float speed = 900 + (i * 53 % 7) * 60;
+                    float x = Mathf.Repeat(i * 97.3f + (live ? Time.time : 0) * 40, W + 40) - 20;
+                    float y = Mathf.Repeat(i * 61.7f + (live ? Time.time : 0) * speed, H + 60) - 60;
+                    Ink.Fill(new Rect(x, y, 2, 26), rain);
+                }
+            }
+            if ((rules & GroundRule.Night) != 0 && session.Character && Camera.main)
+            {
+                if (!nightHole)
+                {
+                    const int size = 128;
+                    nightHole = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                    var px = new Color[size * size];
+                    for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+                    {
+                        float d = Vector2.Distance(new Vector2(x + .5f, y + .5f), new Vector2(size * .5f, size * .5f)) / (size * .5f);
+                        px[y * size + x] = new Color(1, 1, 1, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.55f, 1f, d)));
+                    }
+                    nightHole.SetPixels(px); nightHole.Apply();
+                }
+                var p = ToGui(session.Character.transform.position + Vector3.up * .3f);
+                float r = H * session.cargoTuning.nightRadius;
+                var dark = new Color(.04f, .05f, .14f, .86f);
+                var hole = new Rect(p.x - r, p.y - r, r * 2, r * 2);
+                Ink.Fill(new Rect(-10, -10, W + 20, hole.y + 10), dark);
+                Ink.Fill(new Rect(-10, hole.yMax, W + 20, H - hole.yMax + 10), dark);
+                Ink.Fill(new Rect(-10, hole.y, hole.x + 10, hole.height), dark);
+                Ink.Fill(new Rect(hole.xMax, hole.y, W - hole.xMax + 10, hole.height), dark);
+                var old = GUI.color; GUI.color = dark; GUI.DrawTexture(hole, nightHole); GUI.color = old;
+            }
+        }
         void PlayHud(bool live)
         {
             var actor = session.Character;
             var stage = session.CurrentStage;
             float remaining = actor ? actor.water.Remaining : 100;
             float cx = W * .5f;
+            Weather(live);
 
             // 왼쪽 위: 몇 번 길
             Chip(new Rect(18, 18, 340, 50), $"{StageNumber}. {stage.displayName}", new Color(Paper.r, Paper.g, Paper.b, .9f), Navy, 22);
@@ -548,7 +594,7 @@ namespace Kongjwi
             if (session.Ghost) GhostTag();
 
             // 알림은 콩쥐 머리 위에 짧게
-            if (live && Time.unscaledTime < spillShownUntil) HeadBubble("물이 넘쳐요!", Alarm);
+            if (live && Time.unscaledTime < spillShownUntil) HeadBubble(spillText, Alarm);
             else if (live && Time.unscaledTime < session.ToastUntil && !(session.Tutor && session.Tutor.Talking)) HeadBubble(session.Toast, Paper);
             if (Time.unscaledTime < goFlashUntil)
             {
@@ -578,7 +624,7 @@ namespace Kongjwi
             var coin = ProcArt.Texture("Coin");
             Chip(new Rect(x, y, 250, 44), $"엽전 {session.RunCoins}", new Color(Navy.r, Navy.g, Navy.b, .8f), null, 22, coin);
             y += 52;
-            if (session.Mode == PlayMode.TimeAttack || session.IsEndless)
+            if (session.IsRace || session.IsEndless)
             {
                 var box = new Rect(x, y, 250, 74);
                 Card(box, Color.white, 22, 4);
@@ -621,9 +667,10 @@ namespace Kongjwi
         void WaterGauge(Rect r, float remaining, BalanceCharacter actor)
         {
             int stars = StarsFor(remaining);
-            Color level = stars < 2 ? Alarm : Water;
+            var cargo = CurrentCargo;
+            Color level = stars < 2 ? Alarm : cargo == CargoKind.Water ? Water : Cargo.Color(cargo);
             Round(r, new Color(Paper.r, Paper.g, Paper.b, .92f), 8);
-            var jar = Jar(remaining);
+            var jar = cargo == CargoKind.Water ? Jar(remaining) : ProcArt.Texture(Cargo.Icon(cargo));
             if (jar) GUI.DrawTexture(new Rect(r.x + 8, r.y + 4, 56, 56), jar, ScaleMode.ScaleToFit);
             var bar = new Rect(r.x + 74, r.y + 24, r.width - 74 - 104, 18);
             Round(bar, new Color(Navy.r, Navy.g, Navy.b, .15f), 4);
@@ -763,13 +810,13 @@ namespace Kongjwi
             float water = session.Character ? session.Character.water.Remaining : 0;
             var info = new Rect(card.x + 120, card.y + 146, card.width - 240, 110);
             Round(info, Lavender, 18);
-            var jar = Jar(water);
+            var jar = CurrentCargo == CargoKind.Water ? Jar(water) : ProcArt.Texture(Cargo.Icon(CurrentCargo));
             if (jar) GUI.DrawTexture(new Rect(info.x + 16, info.y + 10, 90, 90), jar, ScaleMode.ScaleToFit);
-            Text(new Rect(info.x + 120, info.y, 320, info.height), $"남은 물 {water:0}%", 30, TextAnchor.MiddleLeft, true);
+            Text(new Rect(info.x + 120, info.y, 320, info.height), $"남은 {Measure} {water:0}%", 30, TextAnchor.MiddleLeft, true);
             if (session.SwappedThisAttempt)
                 Chip(new Rect(card.x + 110, card.y + 276, card.width - 220, 54), $"역할 교대!  1P는 {(UpperIs(1) ? "윗몸" : "다리")}, 2P는 {(UpperIs(2) ? "윗몸" : "다리")}", Yellow, Navy, 22);
             if (Button(new Rect(card.x + 100, card.yMax - 128, 300, 96), "다시 하기", Pink, 32, "Space")) { session.Retry(); return; }
-            if (Button(new Rect(card.xMax - 280, card.yMax - 116, 180, 72), "길 고르기", Teal, 22)) OpenStagePicker();
+            if (Button(new Rect(card.xMax - 280, card.yMax - 116, 180, 72), session.IsDaily ? "로비" : "길 고르기", Teal, 22)) OpenStagePicker();
         }
         void ClearCard()
         {
@@ -787,7 +834,10 @@ namespace Kongjwi
                 if (size > 1) Star(c, i < stars);
             }
             var info = new Rect(card.x + 100, card.y + 260, card.width - 200, 200);
-            bool timed = session.Mode == PlayMode.TimeAttack;
+            bool timed = session.IsRace;
+            if (session.VillageGained > 0 || session.DailyRewarded)
+                Chip(new Rect(card.center.x - 230, card.yMax - 166, 460, 36),
+                    (session.DailyRewarded ? $"오늘의 선물 엽전 +{DailyDelivery.RewardCoins}   ·   " : "") + $"마을 일손 +{session.VillageGained}", Green, null, 18);
             if (timed)
             {
                 if (session.Ghost && session.CurrentRival.value > 0)
@@ -801,21 +851,21 @@ namespace Kongjwi
             }
             else
             {
-                Text(new Rect(info.x, info.y + 30, info.width, 50), $"남은 물 {water:0}%   ·   엽전 +{session.RunCoins}", 28, TextAnchor.MiddleCenter, true);
+                Text(new Rect(info.x, info.y + 30, info.width, 50), $"남은 {Measure} {water:0}%   ·   엽전 +{session.RunCoins}", 28, TextAnchor.MiddleCenter, true);
                 if (!session.freeStageSelectForTesting && stars > session.PreviousBest && session.PreviousBest >= 0)
                     Text(new Rect(info.x, info.y + 90, info.width, 34), "별 최고 기록 갱신!", 20, TextAnchor.MiddleCenter, true, Alarm);
                 if (session.Mode != PlayMode.Solo)
                 {
                     // 둘이 서로 웃고 탓할 거리: 윗몸은 흘린 물, 다리는 꽈당
                     int upperP = UpperIs(1) ? 1 : 2, lowerP = 3 - upperP;
-                    Chip(new Rect(info.x + 10, info.y + 134, info.width * .5f - 20, 52), $"{upperP}P 윗몸 · 흘린 물 {Mathf.Max(0, 100 - water):0}%", upperP == 1 ? Teal : Pink, null, 20);
+                    Chip(new Rect(info.x + 10, info.y + 134, info.width * .5f - 20, 52), $"{upperP}P 윗몸 · 잃은 {Measure} {Mathf.Max(0, 100 - water):0}%", upperP == 1 ? Teal : Pink, null, 20);
                     Chip(new Rect(info.center.x + 10, info.y + 134, info.width * .5f - 20, 52), $"{lowerP}P 다리 · 꽈당 {session.Falls}번", lowerP == 1 ? Teal : Pink, null, 20);
                 }
             }
             float by = card.yMax - 124, bw = 196, gap = 20, bx = card.center.x - (bw * 3 + gap * 2) * .5f;
             if (Button(new Rect(bx, by, bw, 84), "길 고르기", Lavender, 22, "Esc")) { OpenStagePicker(); return; }
             if (Button(new Rect(bx + bw + gap, by, bw, 84), "다시", Lavender, 24, "R")) { session.Retry(); return; }
-            if (Button(new Rect(bx + (bw + gap) * 2, by, bw, 84), session.IsLastStage ? "다른 길" : "다음 길", Pink, 26, "Space")) ClearPrimary();
+            if (Button(new Rect(bx + (bw + gap) * 2, by, bw, 84), session.IsDaily ? "로비" : session.IsLastStage ? "다른 길" : "다음 길", Pink, 26, "Space")) ClearPrimary();
         }
         void InputDebug(BalanceCharacter actor)
         {

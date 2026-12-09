@@ -44,6 +44,10 @@ namespace Kongjwi
                 case "Glow": return Draw(name, 64, 64, 64, (u, v) => new Color(1, 1, 1, Mathf.Pow(Mathf.Clamp01(1 - Vector2.Distance(new Vector2(u, v), new Vector2(.5f, .5f)) * 2), 2)));
                 case "Flag": return Draw(name, 64, 48, 64, (u, v) => Outlined(Box(u, v, .5f, .5f, .42f, .32f, .05f), new Color(.86f, .3f, .26f)));
                 case "JarIcon": return Draw(name, 96, 96, 96, JarIcon);
+                case "EggBasket": return Draw(name, 128, 128, 128, EggBasket);
+                case "SoupPot": return Draw(name, 128, 128, 128, SoupPot);
+                case "Baby": return Draw(name, 128, 128, 128, Baby);
+                case "CrackedJar": return Draw(name, 128, 128, 128, CrackedJar);
                 case "SkirtIcon": return Draw(name, 96, 96, 96, SkirtIcon);
                 case "ShoeIcon": return Draw(name, 96, 64, 96, ShoeIcon);
                 case "Shoe": return Draw(name, 96, 64, 96, (u, v) => { var c = ShoeIcon(u, v); return new Color(Mathf.Lerp(c.r, 1f, c.r), Mathf.Lerp(c.g, .55f, c.g), Mathf.Lerp(c.b, .7f, c.b), c.a); });
@@ -270,6 +274,60 @@ namespace Kongjwi
             }
             var c = Outlined(d, new Color(.98f, .55f, .66f));
             return Over(c, Outlined(Disk(u, v, .5f, .5f, .09f), new Color(1f, .86f, .4f), .025f));
+        }
+        // ---- 나르는 것
+        static Color EggBasket(float u, float v)
+        {
+            var c = new Color(0, 0, 0, 0);
+            Vector3[] eggs = { new Vector3(.3f, .56f, 0), new Vector3(.7f, .56f, 0), new Vector3(.5f, .63f, 0) };
+            foreach (var e in eggs) c = Over(c, Outlined(Ellipse(u, v, e.x, e.y, .14f, .18f), new Color(1f, .96f, .86f), .03f));
+            float basket = Mathf.Max(Box(u, v, .5f, .32f, .4f, .17f, .06f), -(v - .1f));
+            var weave = new Color(.78f, .55f, .3f);
+            float stripe = Mathf.Abs(Mathf.Repeat(u * 7 + v * 3, 1) - .5f);
+            if (stripe < .1f) weave = new Color(.66f, .44f, .22f);
+            c = Over(c, Outlined(basket, weave, .035f));
+            c = Over(c, Outlined(Box(u, v, .5f, .48f, .43f, .035f, .02f), new Color(.7f, .48f, .25f), .025f));
+            return c;
+        }
+        static Color SoupPot(float u, float v)
+        {
+            var c = new Color(0, 0, 0, 0);
+            for (int i = 0; i < 3; i++)
+            {
+                float x = .32f + i * .18f, wave = Mathf.Sin(v * 22 + i) * .035f;
+                float steam = Mathf.Max(Mathf.Abs(u - x - wave) - .025f, Mathf.Max(.7f - v, v - .95f));
+                c = Over(c, Tint(Color.white, Fill(steam) * .85f));
+            }
+            float handles = Mathf.Min(Disk(u, v, .1f, .42f, .07f), Disk(u, v, .9f, .42f, .07f));
+            c = Over(c, Outlined(handles, new Color(.3f, .3f, .34f), .03f));
+            c = Over(c, Outlined(Box(u, v, .5f, .36f, .36f, .22f, .1f), new Color(.38f, .36f, .4f), .035f));
+            c = Over(c, Outlined(Ellipse(u, v, .5f, .58f, .38f, .07f), new Color(.96f, .6f, .3f), .03f));
+            return c;
+        }
+        static Color Baby(float u, float v)
+        {
+            var c = Outlined(Ellipse(u, v, .5f, .4f, .4f, .3f), new Color(.98f, .78f, .86f), .035f);
+            c = Over(c, Tint(new Color(.95f, .65f, .76f), Fill(Mathf.Abs(Ellipse(u, v, .5f, .4f, .3f, .2f)) - .012f) * .7f));
+            c = Over(c, Outlined(Disk(u, v, .5f, .62f, .17f), new Color(1f, .87f, .74f), .03f));
+            c = Over(c, Outlined(Mathf.Max(Ellipse(u, v, .5f, .7f, .2f, .13f), .68f - v), new Color(.7f, .85f, 1f), .03f));
+            // 감은 눈과 볼
+            c = Over(c, Tint(Ink, Fill(Segment(u, v, new Vector2(.42f, .61f), new Vector2(.47f, .6f), .008f))));
+            c = Over(c, Tint(Ink, Fill(Segment(u, v, new Vector2(.53f, .6f), new Vector2(.58f, .61f), .008f))));
+            c = Over(c, Tint(new Color(1f, .6f, .6f), Fill(Disk(u, v, .41f, .56f, .03f)) * .6f));
+            c = Over(c, Tint(new Color(1f, .6f, .6f), Fill(Disk(u, v, .59f, .56f, .03f)) * .6f));
+            return c;
+        }
+        static Color CrackedJar(float u, float v)
+        {
+            float body = Ellipse(u, v, .5f, .42f, .36f, .32f);
+            float neck = Box(u, v, .5f, .76f, .16f, .07f, .03f);
+            float rim = Box(u, v, .5f, .84f, .22f, .045f, .03f);
+            var c = Outlined(Mathf.Min(body, Mathf.Min(neck, rim)), new Color(.78f, .5f, .32f), .04f);
+            float crack = Mathf.Min(Segment(u, v, new Vector2(.36f, .62f), new Vector2(.42f, .48f), .012f),
+                Mathf.Min(Segment(u, v, new Vector2(.42f, .48f), new Vector2(.33f, .36f), .012f), Segment(u, v, new Vector2(.33f, .36f), new Vector2(.38f, .22f), .012f)));
+            c = Over(c, Tint(Ink, Fill(crack)));
+            c = Over(c, Outlined(Disk(u, v, .3f, .12f, .05f), new Color(.42f, .76f, .95f), .02f));
+            return c;
         }
     }
 }

@@ -9,6 +9,11 @@ namespace Kongjwi
         public string id, name, description, note;
         public float finish = 26, wind, gapWidth = .48f;
         public bool swapOnFall;
+        public CargoKind cargo = CargoKind.Water;
+        public GroundRule rules = GroundRule.None;
+        // 가라앉는 징검돌 구간과 출렁다리 구간의 시작 x. 구간 폭은 아래 상수.
+        public float[] sinkers = new float[0], bridges = new float[0];
+        public const float SinkerWidth = 1.7f, BridgeWidth = 3f;
         public Color sky = new Color(.91f, .94f, .86f), card = new Color(.69f, .86f, .76f);
         public float[] gaps = new float[0], toads = new float[0], hoppers = new float[0], stones = new float[0], bumps = new float[0];
     }
@@ -41,6 +46,39 @@ namespace Kongjwi
                 description = "마지막 배달! 구멍, 바람, 두꺼비 전부. 넘어지면 역할이 바뀌어요.",
                 bumps = new[] { 4f }, gaps = new[] { 7f, 13f, 19f, 27f, 33f }, hoppers = new[] { 10f, 23f, 30f }, toads = new[] { 16.5f }, stones = new[] { 15f },
                 sky = new Color(.96f, .88f, .86f), card = new Color(.97f, .68f, .72f) },
+            // ---- 2장: 나르는 것과 땅이 바뀐다. 한 길에 새 규칙 하나씩.
+            new StagePlan { id = "stage-11", name = "달걀 심부름", note = "달걀 바구니", finish = 26, cargo = CargoKind.Eggs,
+                description = "이번엔 달걀! 기울어도 괜찮지만 발을 쿵 디디면 깨져요. 다리 담당, 살살!",
+                gaps = new[] { 9f, 17f }, stones = new[] { 6f, 13f }, bumps = new[] { 21f },
+                sky = new Color(.97f, .94f, .84f), card = Cargo.Color(CargoKind.Eggs) },
+            new StagePlan { id = "stage-12", name = "꽁꽁 언 개울", note = "얼음길", finish = 27, rules = GroundRule.Ice,
+                description = "개울이 꽁꽁 얼었어요. 발이 쭉 미끄러지니 보폭을 작게!",
+                gaps = new[] { 8f, 15f, 22f }, toads = new[] { 12f },
+                sky = new Color(.88f, .94f, 1f), card = new Color(.75f, .88f, 1f) },
+            new StagePlan { id = "stage-13", name = "뜨끈한 국 배달", note = "국 · 가라앉는 돌", finish = 27, cargo = CargoKind.Soup, rules = GroundRule.Sinking,
+                description = "국이 식기 전에! 그런데 징검돌은 밟으면 가라앉아요. 멈추지 말고 건너요.",
+                sinkers = new[] { 6f, 11f, 16f, 21f },
+                sky = new Color(.96f, .9f, .84f), card = Cargo.Color(CargoKind.Soup) },
+            new StagePlan { id = "stage-14", name = "출렁출렁 흔들다리", note = "달걀 · 흔들다리", finish = 28, cargo = CargoKind.Eggs, rules = GroundRule.Sway,
+                description = "출렁이는 다리 위로 달걀을 날라요. 다리가 올라올 때 디디면 쿵 하고 깨져요!",
+                bridges = new[] { 6f, 15f }, gaps = new[] { 22.5f }, toads = new[] { 12f },
+                sky = new Color(.9f, .95f, .88f), card = new Color(.86f, .78f, .6f) },
+            new StagePlan { id = "stage-15", name = "자장자장 밤길", note = "아기 · 밤길", finish = 29, cargo = CargoKind.Baby, rules = GroundRule.Night,
+                description = "깜깜한 밤, 잠든 아기를 업고 가요. 앞이 잘 안 보여도 휘청이면 아기가 깨요.",
+                gaps = new[] { 7f, 14f, 21f }, toads = new[] { 10f, 18f }, stones = new[] { 25f },
+                sky = new Color(.2f, .22f, .38f), card = Cargo.Color(CargoKind.Baby) },
+            new StagePlan { id = "stage-16", name = "비 오는 날 깨진 독", note = "깨진 독 · 빗길", finish = 28, cargo = CargoKind.CrackedJar, rules = GroundRule.Rain,
+                description = "독이 깨져 물이 새요! 비가 조금 채워 주고, 두꺼비를 만나면 구멍을 막아 줘요.",
+                toads = new[] { 5f, 9f, 13.5f, 18f, 23f }, gaps = new[] { 11f, 20.5f },
+                sky = new Color(.7f, .76f, .82f), card = Cargo.Color(CargoKind.CrackedJar) },
+            new StagePlan { id = "stage-17", name = "얼음 위 국 배달", note = "국 · 얼음길", finish = 25, cargo = CargoKind.Soup, rules = GroundRule.Ice,
+                description = "미끄러운데 멈추면 국이 식어요. 작게, 하지만 쉬지 않고!",
+                gaps = new[] { 7f, 14f }, hoppers = new[] { 10f, 19f },
+                sky = new Color(.9f, .94f, 1f), card = new Color(.98f, .74f, .6f) },
+            new StagePlan { id = "stage-18", name = "한밤의 잔치 준비", note = "전부 + 역할 교대", finish = 33, cargo = CargoKind.Eggs, rules = GroundRule.Night | GroundRule.Sinking | GroundRule.Sway, swapOnFall = true,
+                description = "잔치에 쓸 달걀을 밤새 날라요. 가라앉는 돌, 흔들다리, 밤길까지! 넘어지면 역할이 바뀌어요.",
+                sinkers = new[] { 6f, 14f }, bridges = new[] { 20f }, gaps = new[] { 10f, 27f }, toads = new[] { 17.5f },
+                sky = new Color(.22f, .2f, .36f), card = new Color(.8f, .7f, .95f) },
         };
 
         // 씬에 있는 다섯 길 뒤에 코드로 만든 길을 붙인다. 이미 붙어 있으면 그대로 둔다.
@@ -60,6 +98,7 @@ namespace Kongjwi
             stage.name = plan.name; stage.stageId = plan.id; stage.displayName = plan.name; stage.description = plan.description;
             stage.menuNote = plan.note; stage.finishX = plan.finish; stage.spawn = new Vector2(1, 1.9f);
             stage.swapOnFall = plan.swapOnFall; stage.wind = plan.wind; stage.sky = plan.sky; stage.cardColor = plan.card;
+            stage.cargo = plan.cargo; stage.rules = plan.rules;
             plans[stage] = plan;
             return stage;
         }
@@ -73,6 +112,19 @@ namespace Kongjwi
             return stage;
         }
 
+        // 오늘의 배달 길. 같은 날이면 같은 길.
+        public static StageDefinition DailyStage(System.DateTime date) => Define(DailyDelivery.Plan(date));
+        // 얼음·빗길은 마찰만 낮춘 땅 재질을 쓴다.
+        static readonly Dictionary<float, PhysicsMaterial2D> slippery = new Dictionary<float, PhysicsMaterial2D>();
+        public static PhysicsMaterial2D MaterialFor(GroundRule rules, GameSession session)
+        {
+            var normal = GroundMaterial(session);
+            var tune = session.cargoTuning;
+            float friction = (rules & GroundRule.Ice) != 0 ? tune.iceFriction : (rules & GroundRule.Rain) != 0 ? tune.rainFriction : -1;
+            if (friction < 0) return normal;
+            if (slippery.TryGetValue(friction, out var m) && m) return m;
+            return slippery[friction] = new PhysicsMaterial2D("Slippery ground (runtime)") { friction = friction, bounciness = normal.bounciness };
+        }
         public static PhysicsMaterial2D GroundMaterial(GameSession session)
         {
             if (groundMaterial) return groundMaterial;
@@ -129,6 +181,45 @@ namespace Kongjwi
             slope.layer = GroundLayer; slope.transform.rotation = Quaternion.Euler(0, 0, 7);
             var box = slope.AddComponent<BoxCollider2D>(); box.size = Vector2.one; box.sharedMaterial = material;
         }
+        // 제공 그림을 입힌 뒤 땅 색을 규칙에 맞게: 얼음은 푸르스름하게, 빗길은 어둡게.
+        public static void DressGround(GameObject environment, GroundRule rules)
+        {
+            if (!environment || (rules & (GroundRule.Ice | GroundRule.Rain)) == 0) return;
+            var tint = (rules & GroundRule.Ice) != 0 ? new Color(.8f, .92f, 1f) : new Color(.78f, .8f, .84f);
+            foreach (var sr in environment.GetComponentsInChildren<SpriteRenderer>())
+                if (sr.name == "Earth" || sr.name.StartsWith("Ramp") || sr.name == "Gentle slope") sr.color = tint;
+        }
+        // 개울 물(그림만). 구멍 아래를 파랗게 채운다.
+        static void Stream(Transform parent, float start, float end)
+        {
+            Shape("Stream", parent, new Vector2((start + end) / 2, -.75f), new Vector2(end - start, .9f), new Color(.45f, .68f, .86f), false, -1);
+        }
+        // 가라앉는 징검돌: 개울 가운데 돌 하나.
+        public static void Sinker(Transform parent, float start, PhysicsMaterial2D material)
+        {
+            float width = StagePlan.SinkerWidth;
+            Stream(parent, start, start + width);
+            var stone = Shape("Sinking stone", parent, new Vector2(start + width / 2, -.16f), new Vector2(.72f, .32f), new Color(.55f, .57f, .52f), true, 2);
+            stone.layer = GroundLayer;
+            var body = stone.AddComponent<Rigidbody2D>(); body.bodyType = RigidbodyType2D.Kinematic; body.useFullKinematicContacts = true; body.interpolation = RigidbodyInterpolation2D.Interpolate;
+            var box = stone.AddComponent<BoxCollider2D>(); box.size = Vector2.one; box.sharedMaterial = material;
+            stone.AddComponent<SinkingStone>();
+        }
+        // 출렁다리: 구멍 위에 걸친 널판.
+        public static void Bridge(Transform parent, float start, PhysicsMaterial2D material)
+        {
+            float width = StagePlan.BridgeWidth;
+            Stream(parent, start, start + width);
+            Shape("Bridge post", parent, new Vector2(start - .05f, .35f), new Vector2(.08f, .8f), new Color(.5f, .36f, .24f), false, -2);
+            Shape("Bridge post", parent, new Vector2(start + width + .05f, .35f), new Vector2(.08f, .8f), new Color(.5f, .36f, .24f), false, -2);
+            var plank = Shape("Sway bridge", parent, new Vector2(start + width / 2, -.08f), new Vector2(width + .3f, .16f), new Color(.66f, .48f, .3f), false, 1);
+            plank.layer = GroundLayer;
+            var body = plank.AddComponent<Rigidbody2D>(); body.bodyType = RigidbodyType2D.Kinematic; body.useFullKinematicContacts = true; body.interpolation = RigidbodyInterpolation2D.Interpolate;
+            var box = plank.AddComponent<BoxCollider2D>(); box.size = Vector2.one; box.sharedMaterial = material;
+            for (float x = -.5f + .1f; x < .5f; x += .2f)
+                Shape("Plank line", plank.transform, new Vector2(x, 0), new Vector2(.012f, 1), new Color(.45f, .32f, .2f), false, 2);
+            plank.AddComponent<SwayBridge>();
+        }
         public static void Finish(Transform parent, float x)
         {
             var gate = new GameObject("FinishGate"); gate.transform.SetParent(parent, false); gate.transform.position = new Vector3(x, 1.5f, 0);
@@ -142,11 +233,26 @@ namespace Kongjwi
         public static GameObject Build(StageDefinition stage, GameSession session)
         {
             if (!plans.TryGetValue(stage, out var plan)) plan = new StagePlan { finish = stage.finishX };
-            var material = GroundMaterial(session);
+            var material = MaterialFor(plan.rules, session);
             var root = new GameObject(stage.displayName);
+            // 구멍·징검돌·다리 구간을 x 순서로 늘어놓고, 그 사이를 땅으로 채운다.
+            var holes = new List<(float start, float width, int kind)>();
+            foreach (float gap in plan.gaps) holes.Add((gap, plan.gapWidth, 0));
+            foreach (float x in plan.sinkers) holes.Add((x, StagePlan.SinkerWidth, 1));
+            foreach (float x in plan.bridges) holes.Add((x, StagePlan.BridgeWidth, 2));
+            holes.Sort((a, b) => a.start.CompareTo(b.start));
             float cursor = -3;
-            foreach (float gap in plan.gaps) { Ground(root.transform, cursor, gap, 0, material); cursor = gap + plan.gapWidth; }
+            foreach (var h in holes)
+            {
+                Ground(root.transform, cursor, h.start, 0, material);
+                if (h.kind == 1) Sinker(root.transform, h.start, material);
+                else if (h.kind == 2) Bridge(root.transform, h.start, material);
+                cursor = h.start + h.width;
+            }
             Ground(root.transform, cursor, plan.finish + 5, 0, material);
+            // 얼음길은 땅 윗면을 하얗고 푸르게.
+            if ((plan.rules & GroundRule.Ice) != 0)
+                foreach (var sr in root.GetComponentsInChildren<SpriteRenderer>()) if (sr.name == "Grass") sr.color = new Color(.86f, .95f, 1f);
             foreach (float x in plan.toads) Toad(root.transform, x, false);
             foreach (float x in plan.hoppers) Toad(root.transform, x, true);
             foreach (float x in plan.stones) Stone(root.transform, x, material);
@@ -180,6 +286,7 @@ namespace Kongjwi
                 if (slot % 6 == 5)
                 {
                     if (mode == PlayMode.TimeAttack) kind = PickupKind.Hourglass;
+                    else if (stage.cargo != CargoKind.Water && stage.cargo != CargoKind.CrackedJar) kind = PickupKind.RiceCake;
                     else kind = slot % 12 == 11 ? PickupKind.RiceCake : PickupKind.Water;
                 }
                 float height = kind == PickupKind.Coin ? 1.55f + (float)random.NextDouble() * .6f : 1.8f;

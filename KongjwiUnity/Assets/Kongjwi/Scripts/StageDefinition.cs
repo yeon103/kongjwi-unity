@@ -14,6 +14,11 @@ namespace Kongjwi
         public bool swapOnFall;
         [Range(0, .8f)] public float wind;
         public Color sky = new Color(.91f, .94f, .86f);
+        [Header("짐과 땅 / Cargo and ground")]
+        [Tooltip("이 길에서 나르는 것.")]
+        public CargoKind cargo = CargoKind.Water;
+        [Tooltip("이 길의 땅 규칙(여러 개 고를 수 있음). 얼음·빗길은 코드로 짓는 길에서 땅 마찰도 바뀝니다.")]
+        public GroundRule rules = GroundRule.None;
         [Header("길 고르기 화면 / Stage picker")]
         [Tooltip("스테이지 카드 아래 작은 설명 (예: 평지 · 두꺼비).")]
         public string menuNote;

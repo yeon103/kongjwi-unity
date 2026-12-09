@@ -52,8 +52,17 @@ namespace Kongjwi
         public BalanceCharacter Character { get; private set; }
         public PlayMode Mode { get; private set; } = PlayMode.Story;
         public bool IsEndless => Mode == PlayMode.Endless;
-        public bool IsRanked => Mode == PlayMode.TimeAttack || Mode == PlayMode.Endless;
-        public StageDefinition CurrentStage => IsEndless && endlessStage ? endlessStage : stages[StageIndex];
+        public bool IsDaily => Mode == PlayMode.Daily;
+        // 시간을 재고 유령과 겨루는 놀이: 시간 도전과 오늘의 배달.
+        public bool IsRace => Mode == PlayMode.TimeAttack || IsDaily;
+        public bool IsRanked => IsRace || Mode == PlayMode.Endless;
+        public StageDefinition CurrentStage => IsEndless && endlessStage ? endlessStage : IsDaily && dailyStage ? dailyStage : stages[StageIndex];
+        [Header("짐과 땅 / Cargo and ground")]
+        public CargoTuning cargoTuning = new CargoTuning();
+        StageDefinition dailyStage;
+        // 이번 판으로 모인 마을 일손과 오늘의 배달 선물 여부(결과 화면용).
+        public int VillageGained { get; private set; }
+        public bool DailyRewarded { get; private set; }
         // 이번 판 기록: 걸린 시간(시간 도전), 간 거리(끝없는 길), 주운 엽전.
         public float RunTime { get; private set; }
         // 실제로 걸은 시간(모래시계로 빠지지 않음). 유령은 이 시계에 맞춰 걷는다.
@@ -88,7 +97,7 @@ namespace Kongjwi
         public System.Collections.Generic.List<Rival> Rivals()
         {
             var list = new System.Collections.Generic.List<Rival>();
-            if (Mode != PlayMode.TimeAttack) return list;
+            if (!IsRace) return list;
             var board = RecordBook.Load(BoardKey);
             for (int i = 0; i < board.Count; i++)
                 if (GhostStore.Has(board[i].ghost))
@@ -101,7 +110,7 @@ namespace Kongjwi
         // 준비 화면에서 상대를 바꾼다(-1/+1). 맨 끝 다음은 "혼자 달리기".
         public void CycleRival(int delta)
         {
-            if (State != SessionState.Ready || CountdownStarted >= 0 || Mode != PlayMode.TimeAttack) return;
+            if (State != SessionState.Ready || CountdownStarted >= 0 || !IsRace) return;
             var list = Rivals();
             int current = -1;
             if (Ghost) for (int i = 0; i < list.Count; i++) if (list[i].key == CurrentRival.key) current = i;
@@ -113,7 +122,7 @@ namespace Kongjwi
         {
             if (Ghost) { Destroy(Ghost.gameObject); Ghost = null; }
             CurrentRival = default;
-            if (Mode != PlayMode.TimeAttack || rivalKey == "") return;
+            if (!IsRace || rivalKey == "") return;
             var list = Rivals();
             if (list.Count == 0) return;
             var pick = list[0];
@@ -164,7 +173,7 @@ namespace Kongjwi
         public int ReadyFrame { get; private set; } = -1;
         public bool SwappedThisAttempt { get; private set; }
         public int PreviousBest { get; private set; } = -1;
-        public bool IsLastStage => StageIndex >= stages.Length - 1;
+        public bool IsLastStage => IsDaily || StageIndex >= stages.Length - 1;
         BalanceSettings Settings => Character ? Character.settings : null;
         float WindScale => Settings ? Settings.windForce : 1;
         public float WindPeak => CurrentStage.wind * WindScale;
@@ -218,12 +227,12 @@ namespace Kongjwi
         // 놀이 방식을 고른다. 끝없는 길은 바로 준비 화면으로, 나머지는 길 고르기로 간다.
         public void SetMode(PlayMode mode)
         {
-            bool wasEndless = IsEndless;
+            bool wasSpecial = IsEndless || IsDaily;
             Mode = mode;
-            if (IsEndless) { LoadStage(0, true); ShowLoading(); }
+            if (IsEndless || IsDaily) { LoadStage(0, true); ShowLoading(); }
             else
             {
-                if (wasEndless) LoadStage(StageIndex, true);
+                if (wasSpecial) LoadStage(StageIndex, true);
                 ShowMenu();
             }
         }
@@ -266,6 +275,13 @@ namespace Kongjwi
                 environment = new GameObject(endlessStage.displayName);
                 environment.AddComponent<EndlessRoad>().Init(this, StageCatalog.GroundMaterial(this));
             }
+            else if (IsDaily)
+            {
+                string today = "daily-" + DailyDelivery.Today;
+                if (!dailyStage || dailyStage.stageId != today) dailyStage = StageCatalog.DailyStage(System.DateTime.Now);
+                environment = StageCatalog.Build(dailyStage, this);
+                StageCatalog.SeedItems(environment, dailyStage, Mode);
+            }
             else
             {
                 var layout = stageLayouts != null && StageIndex < stageLayouts.Length ? stageLayouts[StageIndex] : null;
@@ -274,13 +290,17 @@ namespace Kongjwi
                 environment.name = CurrentStage.displayName; environment.SetActive(true);
                 StageCatalog.SeedItems(environment, CurrentStage, Mode);
             }
-            if (!IsEndless && StageIndex == 0 && previewCharacter) Character = Instantiate(previewCharacter, previewCharacter.transform.position, previewCharacter.transform.rotation);
+            if (!IsEndless && !IsDaily && StageIndex == 0 && previewCharacter) Character = Instantiate(previewCharacter, previewCharacter.transform.position, previewCharacter.transform.rotation);
             else Character = Instantiate(characterPrefab, CurrentStage.spawn, Quaternion.identity);
             Character.name = "Kongjwi (Runtime)";
             Character.Configure(this, input);
             Character.gameObject.SetActive(true);
             SuppliedArt.Apply(Character, environment);
             SkinDresser.Dress(Character);
+            StageCatalog.DressGround(environment, CurrentStage.rules);
+            Character.water.cargo = IsEndless ? CargoKind.Water : CurrentStage.cargo;
+            Character.gameObject.AddComponent<CargoProp>().character = Character;
+            VillageGained = 0; DailyRewarded = false;
             Character.AssistBonus = Mode == PlayMode.Solo ? soloAssistBonus : 0;
             Character.SteadyBonus = riceCakeAssist;
             RunTime = Distance = RaceClock = 0; RunCoins = RunItems = 0;
@@ -307,6 +327,9 @@ namespace Kongjwi
                 Notify($"챙겨 온 떡 냠! {carriedRiceCakeSeconds:0}초 동안 몸이 단단해요");
             }
             if (Inventory.Count(Inventory.RiceCake) <= 0) CarryRiceCake = false;
+            // 새 짐이나 새 땅이면 출발할 때 한 줄로 알려 준다.
+            if (!IsEndless && (CurrentStage.cargo != CargoKind.Water || CurrentStage.rules != GroundRule.None) && !Character.Steady)
+                Notify(CurrentStage.cargo != CargoKind.Water ? Cargo.Tip(CurrentStage.cargo) : GroundRules.Tips(CurrentStage.rules));
             if (Tutor) Tutor.OnBegin();
         }
         public void Retry()
@@ -346,6 +369,7 @@ namespace Kongjwi
                 // 끝없는 길은 넘어지면 끝: 엽전을 챙기고 기록을 본다.
                 Wallet.Add(RunCoins); Stats.Add("coins", RunCoins);
                 Stats.Max("endlessBest", Distance); Stats.Add("endlessRuns");
+                VillageGained = Mathf.FloorToInt(Distance / 25); Village.Add(VillageGained);
                 RecordQualifies = RecordBook.Qualifies(BoardKey, Distance, false);
                 Achievements.Check(this);
             }
@@ -357,19 +381,23 @@ namespace Kongjwi
             if (State != SessionState.Playing) return;
             State = SessionState.Cleared; Character.SetActive(false); Character.water.StopSpill();
             PreviousBest = ProgressStore.Best(CurrentStage.stageId);
-            if (!freeStageSelectForTesting || ProgressStore.ValidationMode)
+            if (!IsDaily && (!freeStageSelectForTesting || ProgressStore.ValidationMode))
                 ProgressStore.Save(CurrentStage, StageIndex, ResultStars, stages.Length);
             Wallet.Add(RunCoins); Stats.Add("coins", RunCoins);
             Stats.Add("clears"); Stats.Flag("stage." + CurrentStage.stageId);
             if (Mode == PlayMode.Solo) Stats.Add("soloClears");
             if (ResultStars >= 3) Stats.Add("threeStars");
-            if (Mode == PlayMode.TimeAttack)
+            // 마을 일손: 별 수만큼, 오늘의 배달 첫 성공은 선물까지.
+            VillageGained = ResultStars;
+            if (IsDaily && DailyDelivery.Claim()) { DailyRewarded = true; VillageGained += DailyDelivery.RewardVillage; }
+            Village.Add(VillageGained);
+            if (IsRace)
             {
                 RecordPose();
                 recording.upper = CostumeCatalog.SelectedUpper?.id; recording.lower = CostumeCatalog.SelectedLower?.id;
                 pendingGhost = recording.Count > 1 ? recording.Encode(CurrentStage.spawn) : null;
                 if (pendingGhost != null) { lastRuns[BoardKey] = pendingGhost; lastRunTimes[BoardKey] = RunTime; }
-                if (RunTime < 20) Stats.Flag("taFast");
+                if (RunTime < 20 && Mode == PlayMode.TimeAttack) Stats.Flag("taFast");
                 RecordQualifies = RecordBook.Qualifies(BoardKey, RunTime, true);
             }
             Achievements.Check(this);
@@ -381,7 +409,7 @@ namespace Kongjwi
         {
             if (!NeedsName) return;
             PlayerName.Last = string.IsNullOrWhiteSpace(name) ? "콩쥐네" : name.Trim();
-            LastRank = RecordBook.Submit(BoardKey, PlayerName.Last, RecordValue, LowerIsBetter, Mode == PlayMode.TimeAttack ? pendingGhost : null);
+            LastRank = RecordBook.Submit(BoardKey, PlayerName.Last, RecordValue, LowerIsBetter, IsRace ? pendingGhost : null);
             RecordSubmitted = true; InputBlocked = false;
         }
         // 아이템을 먹었다.
@@ -424,7 +452,7 @@ namespace Kongjwi
             {
                 RunTime += Time.unscaledDeltaTime;
                 RaceClock += Time.unscaledDeltaTime;
-                if (Mode == PlayMode.TimeAttack)
+                if (IsRace)
                     while (RaceClock >= nextSample) { RecordPose(); nextSample += GhostTape.Interval; }
                 if (IsEndless && Character) Distance = Mathf.Max(Distance, Character.transform.position.x - CurrentStage.spawn.x);
             }

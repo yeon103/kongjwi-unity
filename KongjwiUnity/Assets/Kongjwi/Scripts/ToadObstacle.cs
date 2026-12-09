@@ -24,6 +24,16 @@ namespace Kongjwi
             var session = FindAnyObjectByType<GameSession>();
             if (!session || session.State != SessionState.Playing) return;
             player = session.Character;
+            // 깨진 독을 나를 때는 두꺼비가 친구: 넘어뜨리지 않고 독 구멍을 막아 준다.
+            if (player.water.cargo == CargoKind.CrackedJar)
+            {
+                Launched = true; hitbox.enabled = false;
+                player.water.Plug(session.cargoTuning.toadPlugSeconds);
+                session.Notify($"두꺼비가 독 구멍을 막아 줬어요! {session.cargoTuning.toadPlugSeconds:0}초");
+                session.sound.PlayPitched(GameSound.Clear, .5f, 1.5f);
+                Destroy(gameObject);
+                return;
+            }
             player.Trip(transform.position);
             Stats.Add("toads");
             Launched = true; hitbox.enabled = false;

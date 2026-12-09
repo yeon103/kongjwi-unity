@@ -20,6 +20,7 @@ namespace Kongjwi
             float size = Mathf.InverseLerp(settings.minStride, settings.maxStride, LastStride);
             session.sound.PlayStep(foot == leftFoot ? 0 : 1, .5f, size);
             StepSway(size);
+            water.OnLanded(impact);
             FootLanded?.Invoke(foot, impact);
         }
         public Vector2 Hip => body.position + (Vector2)(Quaternion.Euler(0, 0, body.rotation) * new Vector3(0, settings.hipOffset, 0));

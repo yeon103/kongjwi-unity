@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Kongjwi
 {
     // 놀이 방식. Story=둘이서 이야기, Solo=혼자서(역할 교대 없음 + 상체 보정), TimeAttack=시간 도전, Endless=끝없는 길.
-    public enum PlayMode { Story, Solo, TimeAttack, Endless }
+    public enum PlayMode { Story, Solo, TimeAttack, Endless, Daily }
 
     public static class ModeText
     {
@@ -14,6 +14,7 @@ namespace Kongjwi
             PlayMode.Solo => "혼자 배달",
             PlayMode.TimeAttack => "시간 도전",
             PlayMode.Endless => "끝없는 길",
+            PlayMode.Daily => "오늘의 배달",
             _ => "둘이서 배달",
         };
         public static string Seconds(float seconds) => seconds < 0 ? "--" : seconds < 60 ? $"{seconds:0.00}초" : $"{(int)(seconds / 60)}분 {seconds % 60:00.0}초";
@@ -147,6 +148,8 @@ namespace Kongjwi
             }
             PlayerPrefs.Save();
         }
+        // 업적 말고도 화면 아래에 잠깐 띄울 알림(마을에 새 건물 등).
+        public static void Announce(string text) { pending.Enqueue(text); }
         public static void Tick()
         {
             if (Time.unscaledTime < BannerUntil || pending.Count == 0) return;
