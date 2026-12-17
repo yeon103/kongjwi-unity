@@ -7,13 +7,13 @@ namespace Kongjwi
     public sealed class StagePlan
     {
         public string id, name, description, note;
-        public float finish = 26, wind, gapWidth = .48f;
+        public float finish = 26, wind, gapWidth = .34f;
         public bool swapOnFall;
         public CargoKind cargo = CargoKind.Water;
         public GroundRule rules = GroundRule.None;
         // 가라앉는 징검돌 구간과 출렁다리 구간의 시작 x. 구간 폭은 아래 상수.
         public float[] sinkers = new float[0], bridges = new float[0];
-        public const float SinkerWidth = 1.7f, BridgeWidth = 3f;
+        public const float SinkerWidth = 1.3f, BridgeWidth = 3f;
         public Color sky = new Color(.91f, .94f, .86f), card = new Color(.69f, .86f, .76f);
         public float[] gaps = new float[0], toads = new float[0], hoppers = new float[0], stones = new float[0], bumps = new float[0];
     }
@@ -28,7 +28,7 @@ namespace Kongjwi
         {
             new StagePlan { id = "stage-6", name = "징검다리 개울가", note = "구멍 다섯", finish = 26,
                 description = "작은 구멍이 줄줄이. 한 발 한 발 박자를 맞춰 건너요.",
-                gaps = new[] { 6f, 9.5f, 13f, 16.5f, 20f }, gapWidth = .45f, toads = new[] { 11.2f },
+                gaps = new[] { 6f, 9.5f, 13f, 16.5f, 20f }, gapWidth = .32f, toads = new[] { 11.2f },
                 sky = new Color(.86f, .93f, .95f), card = new Color(.72f, .85f, .95f) },
             new StagePlan { id = "stage-7", name = "폴짝폴짝 두꺼비", note = "움직이는 두꺼비", finish = 26,
                 description = "두꺼비가 이리저리 뛰어다녀요. 뛰는 박자를 보고 지나가요.",
@@ -333,7 +333,7 @@ namespace Kongjwi
             float d = Difficulty;
             var root = NewChunk("Chunk " + (++chunkCount));
             float start = cursor, length = R(Mathf.Lerp(7, 5, d), Mathf.Lerp(10, 7.5f, d));
-            if (Chance(Mathf.Lerp(.3f, .75f, d))) start += R(.42f, Mathf.Lerp(.5f, .64f, d));
+            if (Chance(Mathf.Lerp(.3f, .75f, d))) start += R(.3f, Mathf.Lerp(.36f, .46f, d));
             float end = start + length;
             StageCatalog.Ground(root.transform, start, end, 0, material);
             // 구멍 가장자리 근처는 비워 두고, 그 사이에 장애물 한두 개.

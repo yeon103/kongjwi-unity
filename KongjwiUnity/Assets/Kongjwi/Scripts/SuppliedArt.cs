@@ -9,6 +9,13 @@ namespace Kongjwi
         static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
         static Sprite tiledGround;
         public static Texture2D Texture(string name) => Resources.Load<Texture2D>("UserArt/" + name);
+        // 짐마다 머리에 인 그림이 다른 콩쥐. 없으면 물동이 그림을 쓴다.
+        static string CargoSuffix(CargoKind k) => k switch
+        {
+            CargoKind.Baby => "Baby", CargoKind.Eggs => "Eggs", CargoKind.Soup => "Soup", CargoKind.CrackedJar => "Cracked", _ => null,
+        };
+        public static bool HasCargoCharacter(CargoKind k) { var s = CargoSuffix(k); return s != null && Texture("Character" + s); }
+        public static Texture2D CharacterFor(CargoKind k) { var s = CargoSuffix(k); var t = s != null ? Texture("Character" + s) : null; return t ? t : Texture("Character"); }
         public static Sprite Sprite(string name)
         {
             if (sprites.TryGetValue(name, out var result)) return result;
@@ -95,7 +102,7 @@ namespace Kongjwi
             character.visual.leftLeg.enabled=character.visual.rightLeg.enabled=false;
             foreach(var foot in new[]{character.leftFoot,character.rightFoot})foreach(var sr in foot.GetComponentsInChildren<SpriteRenderer>())sr.enabled=false;
             // 고른 옷 색으로 다시 칠한 그림(없으면 원본).
-            var t=CostumeBaker.Current(SuppliedArt.Texture("Character"));
+            var t=CostumeBaker.Current(SuppliedArt.CharacterFor(character.water?character.water.cargo:CargoKind.Water));
             float torsoHeight=t.height*(1140f/1599);
             torsoSprite=UnityEngine.Sprite.Create(t,new Rect(0,t.height-torsoHeight,t.width,torsoHeight),new Vector2(.5f,0),500*t.width/747f);
             var view=character.visual.artworkTorso;

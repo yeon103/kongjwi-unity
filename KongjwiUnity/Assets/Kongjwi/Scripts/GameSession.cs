@@ -118,11 +118,35 @@ namespace Kongjwi
             rivalKey = next < 0 ? "" : list[next].key;
             SpawnGhost();
         }
+        // ---- 내 기록 유령: 둘이서/혼자 배달에서 길을 끝내면 가장 빠른 판을 남겨 두고, 결과 화면에서 그 유령과 다시 걸을 수 있다.
+        public bool WithMyGhost { get; private set; }
+        public bool NewMyBest { get; private set; }
+        string MyGhostKey => "my." + (Mode == PlayMode.Solo ? "solo." : "duo.") + CurrentStage.stageId;
+        public bool HasMyGhost => !IsRanked && GhostStore.Has(MyGhostKey);
+        public float MyGhostTime => PlayerPrefs.GetFloat("Kongjwi.MyBest." + MyGhostKey, -1);
+        public void RetryWithGhost(bool on)
+        {
+            if (State == SessionState.Falling || State == SessionState.Menu) return;
+            WithMyGhost = on && HasMyGhost;
+            LoadStage(StageIndex, true);
+        }
         void SpawnGhost()
         {
             if (Ghost) { Destroy(Ghost.gameObject); Ghost = null; }
             CurrentRival = default;
-            if (!IsRace || rivalKey == "") return;
+            if (!IsRace)
+            {
+                if (!WithMyGhost || !HasMyGhost) return;
+                var data = GhostStore.Load(MyGhostKey);
+                var mine = GhostTape.Decode(data, CurrentStage.spawn);
+                if (mine == null) return;
+                var ghostObject = new GameObject("My best ghost");
+                Ghost = ghostObject.AddComponent<GhostRunner>();
+                Ghost.session = this; Ghost.tape = mine; Ghost.label = "내 최고 기록";
+                CurrentRival = new Rival { key = "my", name = "내 최고 기록", value = MyGhostTime, rank = -1, data = data };
+                return;
+            }
+            if (rivalKey == "") return;
             var list = Rivals();
             if (list.Count == 0) return;
             var pick = list[0];
@@ -228,7 +252,7 @@ namespace Kongjwi
         public void SetMode(PlayMode mode)
         {
             bool wasSpecial = IsEndless || IsDaily;
-            Mode = mode;
+            Mode = mode; WithMyGhost = false;
             if (IsEndless || IsDaily) { LoadStage(0, true); ShowLoading(); }
             else
             {
@@ -240,13 +264,14 @@ namespace Kongjwi
             && (freeStageSelectForTesting || index <= ProgressStore.Unlocked);
         public void SelectStage(int index)
         {
-            if (State == SessionState.Menu && CanSelectStage(index)) { LoadStage(index, true); ShowLoading(); }
+            if (State == SessionState.Menu && CanSelectStage(index)) { WithMyGhost = false; LoadStage(index, true); ShowLoading(); }
         }
         public void ShowLoading() { LoadingStarted = Time.unscaledTime; }
         // 처음 하는 사람용: 1번 길에서 콩쥐가 하나하나 알려 준다.
         public void StartTutorial()
         {
             if (Mode != PlayMode.Solo) Mode = PlayMode.Story;
+            WithMyGhost = false;
             Tutor.RequestTutorial();
             LoadStage(0, true); ShowLoading();
         }
@@ -300,7 +325,7 @@ namespace Kongjwi
             StageCatalog.DressGround(environment, CurrentStage.rules);
             Character.water.cargo = IsEndless ? CargoKind.Water : CurrentStage.cargo;
             Character.gameObject.AddComponent<CargoProp>().character = Character;
-            VillageGained = 0; DailyRewarded = false;
+            VillageGained = 0; DailyRewarded = false; NewMyBest = false;
             Character.AssistBonus = Mode == PlayMode.Solo ? soloAssistBonus : 0;
             Character.SteadyBonus = riceCakeAssist;
             RunTime = Distance = RaceClock = 0; RunCoins = RunItems = 0;
@@ -321,7 +346,7 @@ namespace Kongjwi
             if (State != SessionState.Ready) return;
             State = SessionState.Playing; Character.SetActive(true); sound.Play(GameSound.Click);
             CountdownStarted = -1;
-            if (CarryRiceCake && Inventory.Take(Inventory.RiceCake))
+            if (Features.RiceCakeCarry && CarryRiceCake && Inventory.Take(Inventory.RiceCake))
             {
                 Character.SteadyUntil = Time.time + carriedRiceCakeSeconds;
                 Notify($"챙겨 온 떡 냠! {carriedRiceCakeSeconds:0}초 동안 몸이 단단해요");
@@ -369,7 +394,7 @@ namespace Kongjwi
                 // 끝없는 길은 넘어지면 끝: 엽전을 챙기고 기록을 본다.
                 Wallet.Add(RunCoins); Stats.Add("coins", RunCoins);
                 Stats.Max("endlessBest", Distance); Stats.Add("endlessRuns");
-                VillageGained = Mathf.FloorToInt(Distance / 25); Village.Add(VillageGained);
+                VillageGained = Features.Village ? Mathf.FloorToInt(Distance / 25) : 0; Village.Add(VillageGained);
                 RecordQualifies = RecordBook.Qualifies(BoardKey, Distance, false);
                 Achievements.Check(this);
             }
@@ -388,7 +413,7 @@ namespace Kongjwi
             if (Mode == PlayMode.Solo) Stats.Add("soloClears");
             if (ResultStars >= 3) Stats.Add("threeStars");
             // 마을 일손: 별 수만큼, 오늘의 배달 첫 성공은 선물까지.
-            VillageGained = ResultStars;
+            VillageGained = Features.Village ? ResultStars : 0;
             if (IsDaily && DailyDelivery.Claim()) { DailyRewarded = true; VillageGained += DailyDelivery.RewardVillage; }
             Village.Add(VillageGained);
             if (IsRace)
@@ -400,11 +425,26 @@ namespace Kongjwi
                 if (RunTime < 20 && Mode == PlayMode.TimeAttack) Stats.Flag("taFast");
                 RecordQualifies = RecordBook.Qualifies(BoardKey, RunTime, true);
             }
+            else if (!IsDaily && !IsEndless)
+            {
+                // 둘이서/혼자 배달: 더 빨리 끝냈으면 이 판을 내 기록 유령으로 남긴다.
+                RecordPose();
+                recording.upper = CostumeCatalog.SelectedUpper?.id; recording.lower = CostumeCatalog.SelectedLower?.id;
+                var tape = recording.Count > 1 ? recording.Encode(CurrentStage.spawn) : null;
+                float best = MyGhostTime;
+                if (tape != null && (best < 0 || RunTime < best))
+                {
+                    GhostStore.Save(MyGhostKey, tape);
+                    PlayerPrefs.SetFloat("Kongjwi.MyBest." + MyGhostKey, RunTime);
+                    PlayerPrefs.Save();
+                    NewMyBest = true;
+                }
+            }
             Achievements.Check(this);
             Stats.Save();
             sound.Play(GameSound.Clear);
         }
-        public void Next() { LoadStage((StageIndex + 1) % stages.Length, true); ShowLoading(); }
+        public void Next() { WithMyGhost = false; LoadStage((StageIndex + 1) % stages.Length, true); ShowLoading(); }
         public void SubmitRecord(string name)
         {
             if (!NeedsName) return;
@@ -452,7 +492,7 @@ namespace Kongjwi
             {
                 RunTime += Time.unscaledDeltaTime;
                 RaceClock += Time.unscaledDeltaTime;
-                if (IsRace)
+                if (!IsEndless)
                     while (RaceClock >= nextSample) { RecordPose(); nextSample += GhostTape.Interval; }
                 if (IsEndless && Character) Distance = Mathf.Max(Distance, Character.transform.position.x - CurrentStage.spawn.x);
             }

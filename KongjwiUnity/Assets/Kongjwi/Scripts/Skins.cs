@@ -19,7 +19,9 @@ namespace Kongjwi
         public Color skirt, shoes;                // 아랫몸: 치마, 꽃신
         public string trail;                      // 발 디딜 때 남는 것 (ProcArt 이름)
         public Color trailColor = Color.white;
-        public bool Recolors => jar.a > 0 || ribbon.a > 0 || skirt.a > 0 || shoes.a > 0;
+        public string layer;                      // 덧입는 옷 조각 그림 (UserArt/Costume_*). 모양이 바뀌는 옷.
+        public Texture2D Layer => string.IsNullOrEmpty(layer) ? null : SuppliedArt.Texture("Costume_" + layer);
+        public bool Recolors => jar.a > 0 || ribbon.a > 0 || skirt.a > 0 || shoes.a > 0 || Layer;
     }
 
     public static class CostumeCatalog
@@ -35,6 +37,9 @@ namespace Kongjwi
             new Costume { id = "u.butterfly", name = "나비 친구", note = "나비가 졸졸 따라와요", cost = 45, part = CostumePart.Upper, ribbon = C(.98f, .78f, .25f), accessory = SkinAccessory.Butterfly },
             new Costume { id = "u.night", name = "밤하늘 물동이", note = "별 뜬 밤 같은 남빛", cost = 60, part = CostumePart.Upper, jar = C(.28f, .32f, .62f), ribbon = C(.62f, .5f, 1f), accessory = SkinAccessory.Sparkles },
             new Costume { id = "u.toad", name = "두꺼비 친구", note = "물동이 위에 두꺼비가 앉았어요", cost = 80, part = CostumePart.Upper, ribbon = C(.45f, .72f, .35f), accessory = SkinAccessory.ToadBuddy },
+            new Costume { id = "u.saekdong", name = "색동 저고리", note = "무지개 소매가 알록달록", cost = 50, part = CostumePart.Upper, layer = "Saekdong" },
+            new Costume { id = "u.baeja", name = "털 배자", note = "포근한 털 조끼", cost = 70, part = CostumePart.Upper, layer = "Baeja" },
+            new Costume { id = "u.norigae", name = "노리개", note = "옥 나비 노리개와 꽃 댕기", cost = 90, part = CostumePart.Upper, layer = "Norigae" },
             new Costume { id = "u.gold", name = "금빛 물동이", note = "반짝반짝 귀한 물동이", cost = 120, part = CostumePart.Upper, jar = C(1f, .8f, .25f), ribbon = C(.9f, .3f, .3f), accessory = SkinAccessory.Sparkles },
         };
         // 2P가 고르는 아랫몸 (치마 · 꽃신 · 발자국)
@@ -47,8 +52,11 @@ namespace Kongjwi
             new Costume { id = "l.sunset", name = "노을 치마", note = "따뜻한 저녁 빛깔", cost = 40, part = CostumePart.Lower, skirt = C(1f, .6f, .32f), shoes = C(.62f, .26f, .2f) },
             new Costume { id = "l.flowershoes", name = "꽃신", note = "꽃잎이 흩날리는 꽃신", cost = 45, part = CostumePart.Lower, shoes = C(1f, .48f, .64f), trail = "Petal" },
             new Costume { id = "l.navy", name = "남색 치마", note = "하얀 버선코 꽃신", cost = 55, part = CostumePart.Lower, skirt = C(.26f, .3f, .56f), shoes = C(.94f, .94f, .92f) },
+            new Costume { id = "l.flowerskirt", name = "금박 꽃치마", note = "매화 무늬와 금박 단", cost = 65, part = CostumePart.Lower, layer = "FlowerSkirt", trail = "Petal", trailColor = new Color(1, .95f, .85f) },
+            new Costume { id = "l.apron", name = "부엌 앞치마", note = "하얀 무명 앞치마", cost = 30, part = CostumePart.Lower, layer = "Apron" },
+            new Costume { id = "l.straw", name = "짚신과 버선", note = "사각사각 짚신", cost = 20, part = CostumePart.Lower, layer = "StrawShoes", trail = "Leaf", trailColor = new Color(.9f, .8f, .5f) },
             new Costume { id = "l.gold", name = "금빛 꽃신", note = "걸음마다 금가루", cost = 120, part = CostumePart.Lower, skirt = C(1f, .86f, .55f), shoes = C(1f, .78f, .2f), trail = "Sparkle", trailColor = new Color(1, .88f, .45f) },
-            new Costume { id = "l.attend", name = "출석 꽃신", note = "7일 출석 선물!", attendanceOnly = true, part = CostumePart.Lower, skirt = C(.93f, .36f, .42f), shoes = C(.96f, .96f, .96f), trail = "Petal", trailColor = new Color(1, .9f, .7f) },
+            new Costume { id = "l.attend", name = "하얀 꽃신", note = "꽃잎이 흩날리는 하얀 꽃신", cost = 70, part = CostumePart.Lower, skirt = C(.93f, .36f, .42f), shoes = C(.96f, .96f, .96f), trail = "Petal", trailColor = new Color(1, .9f, .7f) },
         };
         public static Costume[] List(CostumePart part) => part == CostumePart.Upper ? Upper : Lower;
         public static Costume Get(string id)
@@ -98,6 +106,7 @@ namespace Kongjwi
             Color32[] pixels;
             try { pixels = source.GetPixels32(); } catch { return source; }
             int w = source.width, h = source.height;
+            bool jarArt = source.name == "Character"; // 짐 그림(아기·달걀·국)은 물동이 색을 입히지 않는다
             var regions = new Region[pixels.Length];
             var hsv = new Vector3[pixels.Length];
             // 부분마다 평균 채도/밝기를 구해, 새 색을 그 음영에 맞춰 칠한다.
@@ -115,7 +124,7 @@ namespace Kongjwi
                     float xf = (x + .5f) / w;
                     bool ribbonZone = xf < .42f && top < .53f;
                     Region r = Region.None;
-                    if (top < .215f && hue >= .02f && hue <= .12f && sat > .42f) r = Region.Jar;
+                    if (top < .215f && hue >= .02f && hue <= .12f && sat > .42f) { if (jarArt) r = Region.Jar; }
                     else if ((hue > .88f || hue < .03f) && sat > .2f && ribbonZone && top > .38f) r = Region.Ribbon;
                     else if ((hue > .85f || hue < .07f) && sat > .12f && top > .4f && top < .74f && !ribbonZone) r = Region.Skirt;
                     else if (top > .92f && hue >= .02f && hue <= .12f && sat > .4f) r = Region.Shoes;
@@ -146,6 +155,21 @@ namespace Kongjwi
                 float s = Mathf.Clamp01(t.y * hsv[i].y / meanS), v = Mathf.Clamp01(t.z * hsv[i].z / meanV);
                 Color c = Color.HSVToRGB(t.x, s, v);
                 output[i] = new Color32((byte)(c.r * 255), (byte)(c.g * 255), (byte)(c.b * 255), pixels[i].a);
+            }
+            // 모양이 바뀌는 옷: 아랫몸 조각 → 윗몸 조각 순서로 덧입힌다 (노리개 술이 치마 위로).
+            foreach (var layer in new[] { lower?.Layer, upper?.Layer })
+            {
+                if (!layer || layer.width != w || layer.height != h) continue;
+                Color32[] top;
+                try { top = layer.GetPixels32(); } catch { continue; }
+                for (int i = 0; i < output.Length; i++)
+                {
+                    int a = top[i].a; if (a == 0) continue;
+                    if (a == 1) { output[i].a = 0; continue; }   // 알파 1 = 원래 그림을 지우는 자리 (예: 짚신 밖으로 삐져나온 원래 신)
+                    var o = output[i];
+                    if (a == 255 || o.a == 0) { output[i] = new Color32(top[i].r, top[i].g, top[i].b, (byte)Mathf.Max(a, o.a)); continue; }
+                    output[i] = new Color32((byte)((top[i].r * a + o.r * (255 - a)) / 255), (byte)((top[i].g * a + o.g * (255 - a)) / 255), (byte)((top[i].b * a + o.b * (255 - a)) / 255), (byte)Mathf.Max(a, o.a));
+                }
             }
             baked = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "Kongjwi " + key, filterMode = source.filterMode, wrapMode = TextureWrapMode.Clamp };
             baked.SetPixels32(output); baked.Apply();

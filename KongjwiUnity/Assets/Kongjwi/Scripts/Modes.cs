@@ -7,6 +7,17 @@ namespace Kongjwi
     // 놀이 방식. Story=둘이서 이야기, Solo=혼자서(역할 교대 없음 + 상체 보정), TimeAttack=시간 도전, Endless=끝없는 길.
     public enum PlayMode { Story, Solo, TimeAttack, Endless, Daily }
 
+    // 지금 보여 줄 콘텐츠. false인 것은 코드를 지우지 않고 화면·보상에서만 뺀다(true로 바꾸면 다시 나온다).
+    public static class Features
+    {
+        public static readonly bool ExtraModes = false;    // 시간 도전, 끝없는 길, 놀이 고르기 화면
+        public static readonly bool Daily = false;         // 오늘의 배달
+        public static readonly bool Village = false;       // 우리 마을(일손)
+        public static readonly bool Attendance = false;    // 출석 선물
+        public static readonly bool Records = false;       // 기록실(순위표·업적)
+        public static readonly bool RiceCakeCarry = false; // 출발 전에 떡 챙기기
+    }
+
     public static class ModeText
     {
         public static string Name(PlayMode mode) => mode switch

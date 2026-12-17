@@ -43,10 +43,9 @@ namespace Kongjwi
             if (!stepDown[side]) return;
             stepDown[side] = false; releaseTime[side] = Time.time;
         }
-#if UNITY_EDITOR
+        // 자동 조작(검증·시연 영상)용. 평소에는 쓰지 않는다.
         public void AutomationPress(int side) => PressStep(side);
         public void AutomationRelease(int side) => ReleaseStep(side);
-#endif
         void PressStep(int side)
         {
             stepDown[side] = true; pressTime[side] = Time.time;
@@ -58,17 +57,13 @@ namespace Kongjwi
         {
             get
             {
-#if UNITY_EDITOR
                 if (automation) return Mathf.Clamp(automationUpper, -1, 1);
-#endif
                 return upper;
             }
         }
         public System.Action<int> StepPressed;
-#if UNITY_EDITOR
         [System.NonSerialized] public bool automation;
         [System.NonSerialized] public float automationUpper;
-#endif
 
         void Update()
         {
@@ -87,9 +82,7 @@ namespace Kongjwi
                 if (Input.GetKeyDown(playerTwoLeft) || Input.GetKeyDown(playerTwoRight) || Input.GetKeyDown(playerTwoFirst) || Input.GetKeyDown(playerTwoSecond)) session.MarkReady(2);
             }
             if (session.State != SessionState.Playing) { ClearTransient(); return; }
-#if UNITY_EDITOR
             if (automation) return;
-#endif
             bool swap = session.Swapped;
             var left = swap ? playerTwoLeft : playerOneLeft;
             var right = swap ? playerTwoRight : playerOneRight;

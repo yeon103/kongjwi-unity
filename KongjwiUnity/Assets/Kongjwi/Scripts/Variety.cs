@@ -197,7 +197,9 @@ namespace Kongjwi
             if (Kind == CargoKind.Water) { if (view) view.enabled = false; return; }
             if (!view) { Build(); if (!view) return; }
             var w = character.water;
-            view.enabled = true;
+            // 짐을 인 콩쥐 그림이 있으면 그 그림이 짐을 보여 준다. 새는 물·두꺼비 마개만 덧그린다.
+            bool drawn = SuppliedArt.HasCargoCharacter(Kind);
+            view.enabled = !drawn;
             Vector3 offset = Vector3.zero; Color tint = Color.white;
             switch (Kind)
             {

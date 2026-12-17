@@ -73,23 +73,37 @@ namespace Kongjwi
         {
             var info = Modes[index];
             focusMode = index;
-            if (info.tutorial) { Click(); session.SetMode(PlayMode.Story); chosenMode = PlayMode.Story; session.StartTutorial(); return; }
+            if (info.tutorial) { StartTutorialRun(); return; }
             chosenMode = info.mode;
             Play();
+        }
+
+        // 1번 길에서 콩쥐가 처음부터 알려 준다. 둘이서/혼자는 마지막에 고른 대로.
+        void StartTutorialRun()
+        {
+            Click();
+            if (chosenMode != PlayMode.Solo) chosenMode = PlayMode.Story;
+            session.SetMode(chosenMode); session.StartTutorial();
         }
 
         void MenuKeys(bool confirm, bool back)
         {
             // Q/E로 위쪽 탭 이동
-            int tab = TabOf(page);
-            if (Input.GetKeyDown(KeyCode.Q)) { Go(TabPage((tab + 3) % 4)); return; }
-            if (Input.GetKeyDown(KeyCode.E)) { Go(TabPage((tab + 1) % 4)); return; }
+            int tab = TabOf(page), tabs = TabPages.Length;
+            if (page != Page.Lobby || !lobbyMore)
+            {
+                if (Input.GetKeyDown(KeyCode.Q)) { Go(TabPage((tab + tabs - 1) % tabs)); return; }
+                if (Input.GetKeyDown(KeyCode.E)) { Go(TabPage((tab + 1) % tabs)); return; }
+            }
             bool left = Input.GetKeyDown(KeyCode.LeftArrow), right = Input.GetKeyDown(KeyCode.RightArrow);
             switch (page)
             {
                 case Page.Lobby:
+                    if (lobbyMore) { if (back) { Click(); lobbyMore = false; } break; }
+                    if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) PickPlayers(PlayMode.Story);
+                    if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) PickPlayers(PlayMode.Solo);
                     if (confirm) LobbyPrimary();
-                    else if (Input.GetKeyDown(KeyCode.Tab)) Go(Page.Modes);
+                    else if (Features.ExtraModes && Input.GetKeyDown(KeyCode.Tab)) Go(Page.Modes);
                     break;
                 case Page.Modes:
                     if (left || Input.GetKeyDown(KeyCode.A)) focusMode = (focusMode + Modes.Length - 1) % Modes.Length;
@@ -128,8 +142,14 @@ namespace Kongjwi
                     break;
             }
         }
-        static int TabOf(Page p) => p == Page.Wardrobe ? 1 : p == Page.Records ? 2 : p == Page.Attendance ? 3 : 0;
-        static Page TabPage(int tab) => tab == 1 ? Page.Wardrobe : tab == 2 ? Page.Records : tab == 3 ? Page.Attendance : Page.Lobby;
+        // 위쪽 탭: 꺼 둔 기능(기록실, 출석)의 탭은 빠진다.
+        static Page[] TabPages => Features.Records && Features.Attendance ? new[] { Page.Lobby, Page.Wardrobe, Page.Records, Page.Attendance }
+            : Features.Records ? new[] { Page.Lobby, Page.Wardrobe, Page.Records }
+            : Features.Attendance ? new[] { Page.Lobby, Page.Wardrobe, Page.Attendance }
+            : new[] { Page.Lobby, Page.Wardrobe };
+        static int TabOf(Page p) { var pages = TabPages; int i = System.Array.IndexOf(pages, p); return i < 0 ? 0 : i; }
+        static Page TabPage(int tab) { var pages = TabPages; return pages[Mathf.Clamp(tab, 0, pages.Length - 1)]; }
+        static string TabName(Page p) => p == Page.Wardrobe ? "꾸미기" : p == Page.Records ? "기록실" : p == Page.Attendance ? "출석" : "놀기";
 
         void MenuGui()
         {
@@ -146,84 +166,99 @@ namespace Kongjwi
         }
 
         // ================================================================ top bar
+        // 위쪽: 왼쪽 동그란 뒤로 버튼 + 리본 제목, 오른쪽 엽전. (탭은 없앴다. 로비에서 바로 간다)
         void TopBar(string title)
         {
-            // 처마처럼 생긴 위쪽 띠: 기와 + 막새 줄
-            var eave = Art("roof_eave");
-            if (eave) UiKit.TileX(new Rect(-10, -8, W + 20, 104), eave, Color.white);
-            else
-            {
-                Round(new Rect(-20, -20, W + 40, 104), Navy, 20);
-                Round(new Rect(-20, -20, W + 40, 100), RoofTile, 18);
-                for (float x = 4; x < W; x += 38)
-                {
-                    Circle(new Rect(x - 12, 70, 24, 24), Navy);
-                    Circle(new Rect(x - 9, 73, 18, 18), TileEnd);
-                }
-            }
-            Text(new Rect(30, 4, 420, 66), title, 34, TextAnchor.MiddleLeft, true, Paper);
-            string[] tabs = { "놀기", "꾸미기", "기록실", "출석" };
-            float tw = 148, gap = 10, total = tabs.Length * tw + (tabs.Length - 1) * gap, x0 = W * .5f - total * .5f;
-            int active = TabOf(page);
-            for (int i = 0; i < tabs.Length; i++)
-            {
-                var r = new Rect(x0 + i * (tw + gap), 13, tw, 50);
-                bool on = i == active;
-                if (on) { Round(r, Navy, 25); Round(new Rect(r.x + 3, r.y + 3, r.width - 6, r.height - 6), Scroll, 22); }
-                else Round(r, new Color(1, 1, 1, .1f), 8);
-                Text(r, tabs[i], 21, TextAnchor.MiddleCenter, true, on ? Navy : Paper);
-                if (i == 3 && Attendance.CanClaim) Circle(new Rect(r.xMax - 18, r.y - 4, 18, 18), Alarm);
-                if (GUI.Button(r, GUIContent.none, GUIStyle.none) && !on) Go(TabPage(i));
-            }
-            Chip(new Rect(W - 200, 16, 180, 44), $"{Wallet.Coins}", new Color(1, 1, 1, .16f), null, 22, ProcArt.Texture("Coin"));
+            if (RoundButton(L("위쪽/뒤로", new Rect(22, 18, 76, 76)), Glyph("back"))) { Go(Page.Lobby); return; }
+            Ribbon(L("위쪽/제목 리본", new Rect(176, 22, Mathf.Max(200, title.Length * 36 + 40), 66)), Pink, title, T("위쪽/제목 리본", 32));
+            CoinChip(new Rect(W - 210, 26, 190, 58));
         }
+        void CoinChip(Rect r) => Chip(L("위쪽/엽전", r), $"{Wallet.Coins}", Paper, Navy, T("위쪽/엽전", 26), Or(Ui("coin"), ProcArt.Texture("Coin")));
 
         // ================================================================ lobby
+        // 로비: 새 마을 배경 위에 왼쪽(제목·별·누구랑), 오른쪽(시작·지도·꾸미기·설정). 1440x900 기준.
+        bool lobbyMore;
+
         void LobbyScreen()
         {
-            Background(new Color(.62f, .5f, 1f), new Color(.36f, .72f, 1f), new Vector2(W * .5f, H * .58f));
-            TopBar("로비");
-            // 왼쪽: 제목과 별
-            OText(At(60, 110, 520, 80), "콩쥐 마 니", 70, TextAnchor.MiddleLeft, Yellow, Navy, 6);
-            OText(At(60, 188, 520, 80), "똑디 걸어라", 70, TextAnchor.MiddleLeft, Pink, Navy, 6);
-            var progress = At(60, 300, 420, 140);
-            Card(progress, Color.white, 26, 4);
-            Text(new Rect(progress.x + 24, progress.y + 16, 300, 30), "모은 별", 22, TextAnchor.MiddleLeft, true);
+            bool live = !lobbyMore;
+            var bg = Or(Ui("bg_lobby"), Art("lobby_bg"));
+            if (bg) UiKit.Image(new Rect(0, 0, W, H), bg, Color.white, ScaleMode.ScaleAndCrop);
+            else Background(Color.white, Color.white, Vector2.zero);
+
+            // 왼쪽 위: 제목
+            var title = Art("lobby_title");
+            if (title) Icon(L("로비/제목", At(60, 40, 560, 223)), title);
+            else OText(At(60, 60, 600, 180), "콩쥐 마니\n똑디 걸어라", 72, TextAnchor.MiddleLeft, Yellow, Navy, 6);
+            CoinChip(new Rect(W - 210, 26, 190, 58));
+
+            // 왼쪽: 모은 별
             int earned = 0; foreach (var s in session.stages) earned += Mathf.Max(0, ProgressStore.Best(s.stageId));
             int max = session.stages.Length * 3;
-            Star(new Rect(progress.x + 22, progress.y + 56, 44, 44), true);
-            Text(new Rect(progress.x + 74, progress.y + 56, 200, 44), $"{earned} / {max}", 28, TextAnchor.MiddleLeft, true);
-            var bar = new Rect(progress.x + 24, progress.y + 108, progress.width - 48, 16);
-            Round(bar, new Color(Navy.r, Navy.g, Navy.b, .12f), 8);
-            Round(new Rect(bar.x, bar.y, Mathf.Max(16, bar.width * earned / Mathf.Max(1, max)), bar.height), Yellow, 8);
-            DailyCard(At(60, 456, 420, 136));
-            VillageCard(At(60, 606, 420, 120));
-            if (Button(At(60, 742, 205, 58), session.sound.muted ? "소리 끔" : "소리 켬", Mute, 20)) ToggleSound();
-            if (Button(At(275, 742, 205, 58), "끝내기", Mute, 20)) Application.Quit();
+            var panel = L("로비/모은 별 판", At(80, 292, 440, 156));
+            Card(panel, Paper);
+            float pk = panel.height / 156f;
+            Star(new Rect(panel.x + 34 * pk, panel.y + 30 * pk, 66 * pk, 66 * pk), true);
+            Text(new Rect(panel.x + 116 * pk, panel.y + 30 * pk, 200, 28 * pk), "모은 별", T("로비/모은 별 판", 20), TextAnchor.MiddleLeft, true, new Color(Navy.r, Navy.g, Navy.b, .7f));
+            Text(new Rect(panel.x + 116 * pk, panel.y + 56 * pk, 300, 44 * pk), $"{earned} / {max}", T("로비/모은 별 판", 36), TextAnchor.MiddleLeft, true);
+            Bar(new Rect(panel.x + 36 * pk, panel.y + 108 * pk, panel.width - 72 * pk, 24 * pk), earned / (float)Mathf.Max(1, max), Yellow);
 
-            // 가운데: 둘이서 한 몸. 1P는 윗몸, 2P는 다리 (키를 누르면 칸이 켜져서 미리 손을 맞춰 볼 수 있다)
-            CharacterOnPedestal(At(540, 110, 360, 700), CostumeCatalog.SelectedUpper, CostumeCatalog.SelectedLower);
-            if (chosenMode == PlayMode.Solo) PlayerCorner(At(530, 818, 380, 72), 0);
-            else { PlayerCorner(At(450, 818, 262, 72), 1); PlayerCorner(At(728, 818, 262, 72), 2); }
-
-            // 오른쪽: 놀이와 출발
-            var info = InfoFor(chosenMode);
-            var modeCard = At(990, 110, 400, 210);
-            Card(modeCard, Color.white, 30, 5);
-            Band(modeCard, info.color, 56, info.name, 30);
-            ModeArt(new Rect(modeCard.x + 20, modeCard.y + 78, 100, 116), info);
-            Text(new Rect(modeCard.x + 136, modeCard.y + 74, 250, 124), info.text, 18, TextAnchor.MiddleLeft, true);
-            if (Button(At(990, 336, 400, 60), "놀이 바꾸기", Teal, 22)) Go(Page.Modes);
-            bool stages = chosenMode == PlayMode.Story || chosenMode == PlayMode.Solo;
-            string primary = stages ? "이어서 하기" : chosenMode == PlayMode.Endless ? "출발!" : "길 고르기";
-            if (Button(At(990, 420, 400, 130), primary, Pink, 46, "Space")) { LobbyPrimary(); return; }
-            if (stages)
+            // 왼쪽: 누구랑 걸을지 (1 / 2 키)
+            NormalizeMode();
+            OText(L("로비/누구랑 글씨", At(86, 458, 440, 36)), "누구랑 걸을까?", T("로비/누구랑 글씨", 24), TextAnchor.MiddleLeft, Paper, Navy, 3);
+            for (int i = 0; i < 2; i++)
             {
-                int next = NextStage();
-                Text(At(990, 556, 400, 40), $"{next + 1}. {session.stages[next].displayName}", 22, TextAnchor.MiddleCenter, true, Navy);
-                if (Button(At(990, 606, 400, 70), "길 지도", Lavender, 24)) Play();
+                var mode = i == 0 ? PlayMode.Story : PlayMode.Solo;
+                string bid = i == 0 ? "로비/둘이서 버튼" : "로비/혼자 버튼";
+                var r = L(bid, At(80 + i * 226, 500, 214, 104));
+                bool on = chosenMode == mode;
+                if (Button(r, "", on ? Yellow : Paper, 20, null, live) && !on) PickPlayers(mode);
+                var ink = new Color(Navy.r, Navy.g, Navy.b, on ? 1 : .55f);
+                Text(new Rect(r.x, r.y + r.height * .12f, r.width, r.height * .42f), i == 0 ? "둘이서" : "혼자", T(bid, 32), TextAnchor.MiddleCenter, true, ink);
+                Text(new Rect(r.x, r.y + r.height * .52f, r.width, r.height * .27f), i == 0 ? "1P 윗몸 · 2P 다리" : "혼자 다 해요", T(bid, 17), TextAnchor.MiddleCenter, true, ink);
             }
-            if (!Tutor.TutorialDone && Button(At(990, 692, 400, 64), "처음이면 배우기", Green, 22)) PickMode(4);
+
+            // 오른쪽: 큰 시작 버튼 + 세 버튼
+            if (Button(L("로비/게임 시작", At(900, 300, 470, 124)), "게임 시작", Pink, T("로비/게임 시작", 42), null, live, Glyph("play"))) { LobbyPrimary(); return; }
+            int nextStage = NextStage();
+            OText(L("로비/시작 아래 글씨", At(900, 428, 470, 38)), $"{nextStage + 1}번 길 · {session.stages[nextStage].displayName}", T("로비/시작 아래 글씨", 22), TextAnchor.MiddleCenter, Paper, Navy, 3);
+            if (Button(L("로비/길 지도", At(930, 482, 410, 90)), "길 지도", Paper, T("로비/길 지도", 30), null, live, Glyph("map"))) { NormalizeMode(); Play(); return; }
+            if (Button(L("로비/꾸미기", At(930, 584, 410, 90)), "꾸미기", Paper, T("로비/꾸미기", 30), null, live, Glyph("hanger"))) { Go(Page.Wardrobe); return; }
+            if (Button(L("로비/설정", At(930, 686, 410, 90)), "설정", Paper, T("로비/설정", 30), null, live, Glyph("gear"))) { Click(); lobbyMore = true; }
+            if (Features.Attendance && Attendance.CanClaim || Features.Daily && !DailyDelivery.ClaimedToday) Circle(At(1322, 682, 24, 24), Alarm);
+
+            if (lobbyMore) LobbyMore();
+        }
+        void NormalizeMode() { if (chosenMode != PlayMode.Story && chosenMode != PlayMode.Solo) chosenMode = PlayMode.Story; }
+        void PickPlayers(PlayMode mode) { Click(); chosenMode = mode; }
+
+        // 설정: 시안에 없는 기능(놀이 바꾸기, 오늘의 배달, 마을, 기록, 출석, 배우기)은 여기 모아 둔다.
+        void LobbyMore()
+        {
+            Veil(.45f);
+            var card = L("설정/창", At(440, 250, 560, 492));
+            HanokFrame(card, "설정", Pink, T("설정/창", 34));
+            float x = card.x + 40, w = card.width - 80, y = card.y + 140; int row = 0;
+            Rect Row(float h = 64) { var r = L("설정/줄 " + (++row), new Rect(x, y, w, h)); y += h + 10; return r; }
+            if (Features.ExtraModes && Button(Row(), "놀이 바꾸기", Paper, 24)) { lobbyMore = false; Go(Page.Modes); return; }
+            if (Features.Daily && Button(Row(), "오늘의 배달", Paper, 24)) { lobbyMore = false; Click(); session.SetMode(PlayMode.Daily); return; }
+            if (Features.Village && Button(Row(), "우리 마을", Paper, 24)) { lobbyMore = false; Go(Page.Village); return; }
+            if (Features.Records && Button(Row(), "기록실", Paper, 24)) { lobbyMore = false; Go(Page.Records); return; }
+            if (Features.Attendance && Button(Row(), "출석 선물", Paper, 24)) { lobbyMore = false; Go(Page.Attendance); return; }
+            // 켜고 끄는 것: 켜져 있으면 금빛
+            if (Button(Row(), session.sound.muted ? "소리 끔" : "소리 켬", session.sound.muted ? Paper : Yellow, 26, "M", true, Glyph(session.sound.muted ? "mute" : "sound"))) ToggleSound();
+            if (Button(Row(), Tutor.HintsOn ? "넘어질 때 알려 주기 켬" : "넘어질 때 알려 주기 끔", Tutor.HintsOn ? Yellow : Paper, 22, null, true, Glyph("check"))) { Tutor.HintsOn = !Tutor.HintsOn; Click(); }
+            if (Button(Row(), "1번 길에서 다시 배우기", Paper, 22, null, true, Glyph("retry"))) { lobbyMore = false; StartTutorialRun(); return; }
+            float by = card.yMax - 92;
+            if (Button(L("설정/끝내기", new Rect(x, by, w * .5f - 8, 74)), "끝내기", Paper, 24, null, true, Glyph("exit"))) Application.Quit();
+            if (Button(L("설정/닫기", new Rect(x + w * .5f + 8, by, w * .5f - 8, 74)), "닫기", Pink, 26, "Esc", true, Glyph("check"))) { Click(); lobbyMore = false; }
+        }
+        void ControlLine(float x, float y, float w, string who, string a, string b, string what)
+        {
+            Text(new Rect(x, y, 96, 46), who, 21, TextAnchor.MiddleLeft, true, Navy);
+            KeyCap(new Rect(x + 98, y + 1, 46, 44), a, false, 22);
+            KeyCap(new Rect(x + 150, y + 1, 46, 44), b, false, 22);
+            Text(new Rect(x + 206, y, w - 206, 46), what, 20, TextAnchor.MiddleLeft, true, Navy);
         }
         // 로비 왼쪽: 오늘의 배달 (날마다 바뀌는 짐 + 땅, 하루 첫 성공에 선물)
         void DailyCard(Rect r)
@@ -363,20 +398,24 @@ namespace Kongjwi
             int count = session.stages.Length;
             focusStage = Mathf.Clamp(focusStage, 0, count - 1);
             bool timed = session.Mode == PlayMode.TimeAttack;
-            Chip(At(60, 104, 220, 42), info.name, info.color, null, 21);
+            Chip(L("길 지도/놀이 이름", new Rect(W - 420, 26, 196, 58)), info.name, info.color == Pink ? Pink : Paper, Navy, 21);
             if (!timed)
             {
                 int earned = 0; foreach (var s in session.stages) earned += Mathf.Max(0, ProgressStore.Best(s.stageId));
-                Chip(At(1180, 104, 200, 42), $"{earned} / {count * 3}", Paper, Navy, 21, Or(Art("star_on"), SuppliedArt.Texture("StarOn")));
+                Chip(L("길 지도/모은 별", new Rect(W - 210, 92, 190, 50)), $"{earned} / {count * 3}", Paper, Navy, 22, Or(Ui("star_on"), SuppliedArt.Texture("StarOn")));
             }
             int perRow = count > 15 ? 6 : 5;
             int rows = (count + perRow - 1) / perRow;
-            float top = 262, rowGap = rows > 1 ? Mathf.Min(220, 330f / (rows - 1)) : 0, step = 1040f / (perRow - 1);
+            // 세 줄이면 조금 작게, 위로 올려서 아래 판에 가리지 않게.
+            bool dense = rows > 2;
+            float top = dense ? 220 : 262, rowGap = rows > 1 ? Mathf.Min(dense ? 148 : 220, (dense ? 304f : 330f) / (rows - 1)) : 0, step = 1040f / (perRow - 1);
+            var nodes = Lay.Get("길 지도/길 동그라미 (옮기기, 크기 x=동그라미 y=간격)");
+            float nodeR = (dense ? 40 : 46) * nodes.size.x; rowGap *= nodes.size.y; step *= nodes.size.y;
             Vector2 NodePos(int i)
             {
                 int row = i / perRow, k = i % perRow;
                 if (row % 2 == 1) k = perRow - 1 - k;
-                return new Vector2(ox + 200 + k * step, oy + top + row * rowGap);
+                return new Vector2(ox + 200 + k * step, oy + top + row * rowGap) + nodes.move;
             }
             // 길과 길을 잇는 점선
             if (Repaint)
@@ -393,12 +432,17 @@ namespace Kongjwi
                 var stage = session.stages[i];
                 bool allowed = session.CanSelectStage(i), focused = i == focusStage;
                 Vector2 c = NodePos(i);
-                var node = new Rect(c.x - 46, c.y - 46, 92, 92);
-                if (focused) Circle(new Rect(node.x - 10, node.y - 10, node.width + 20, node.height + 20), Pink);
-                Circle(node, Navy);
-                Circle(new Rect(node.x + 4, node.y + 4, node.width - 8, node.height - 8), allowed ? stage.cardColor : Stone);
-                if (allowed) Text(node, $"{i + 1}", 36, TextAnchor.MiddleCenter, true, Navy);
-                else Icon(new Rect(c.x - 26, c.y - 26, 52, 52), ProcArt.Texture("Lock"));
+                var node = new Rect(c.x - nodeR, c.y - nodeR, nodeR * 2, nodeR * 2);
+                var nodeArt = Ui("btn_round");
+                if (nodeArt)
+                {
+                    var face = !allowed ? new Color(.78f, .76f, .74f) : focused ? new Color(1f, .8f, .45f) : Color.white;
+                    var big = focused ? new Rect(node.x - 8, node.y - 8, node.width + 16, node.height + 16) : node;
+                    UiKit.Image(big, nodeArt, face);
+                }
+                else { Circle(node, Navy); Circle(new Rect(node.x + 4, node.y + 4, node.width - 8, node.height - 8), allowed ? stage.cardColor : Stone); }
+                if (allowed) Text(new Rect(node.x, node.y - nodeR * .1f, node.width, node.height), $"{i + 1}", dense ? 32 : 36, TextAnchor.MiddleCenter, true, Navy);
+                else Icon(new Rect(c.x - 22, c.y - 26, 44, 44), Or(Glyph("lock"), ProcArt.Texture("Lock")), new Color(1, 1, 1, .7f));
                 // 물동이가 아닌 짐이면 노드 옆에 작게
                 if (stage.cargo != CargoKind.Water) Icon(new Rect(c.x - 66, c.y - 62, 44, 44), ProcArt.Texture(Cargo.Icon(stage.cargo)));
                 if (timed)
@@ -406,7 +450,7 @@ namespace Kongjwi
                     float best = RecordBook.Best("ta." + stage.stageId);
                     if (best >= 0) Text(new Rect(c.x - 90, c.y + 54, 180, 30), ModeText.Seconds(best), 18, TextAnchor.MiddleCenter, true, Purple);
                 }
-                else if (allowed) Stars(c.x - 46, c.y + 54, 28, Mathf.Max(0, ProgressStore.Best(stage.stageId)), 4);
+                else if (allowed) Stars(c.x - 46, c.y + nodeR + 6, dense ? 26 : 28, Mathf.Max(0, ProgressStore.Best(stage.stageId)), 4);
                 // 지금 갈 차례인 길에 콩쥐가 서 있다
                 if (i == next && allowed) Icon(new Rect(c.x + 30, c.y - 96, 46, 80), CostumeBaker.Current(SuppliedArt.Texture("Character")));
                 if (GUI.Button(node, GUIContent.none, GUIStyle.none))
@@ -418,13 +462,13 @@ namespace Kongjwi
             // 아래: 고른 길 자세히
             var sel = session.stages[focusStage];
             bool open = session.CanSelectStage(focusStage);
-            var panel = At(60, 610, 1320, 230);
+            var panel = L("길 지도/아래 판", At(60, 610, 1320, 230));
             Card(panel, Color.white);
-            var pic = new Rect(panel.x + 16, panel.y + 16, 320, panel.height - 32);
+            var pic = new Rect(panel.x + 26, panel.y + 26, 300, panel.height - 52);
             StagePicture(pic, sel, focusStage, open);
             float tx = pic.xMax + 28, tw = panel.xMax - 380 - tx;
-            Text(new Rect(tx, panel.y + 18, tw, 52), $"{focusStage + 1}. {sel.displayName}", 34, TextAnchor.MiddleLeft, true, open ? Navy : Mute);
-            Text(new Rect(tx, panel.y + 76, tw, 96), open ? sel.description : "앞의 길을 끝내면 열려요", 20, TextAnchor.UpperLeft, true, Mute);
+            Text(new Rect(tx, panel.y + 26, tw, 52), $"{focusStage + 1}. {sel.displayName}", T("길 지도/아래 판", 34), TextAnchor.MiddleLeft, true, open ? Navy : Mute);
+            Text(new Rect(tx, panel.y + 84, tw, 90), open ? sel.description : "앞의 길을 끝내면 열려요", 20, TextAnchor.UpperLeft, true, Mute);
             if (timed)
             {
                 float best = RecordBook.Best("ta." + sel.stageId);
@@ -433,12 +477,11 @@ namespace Kongjwi
             else
             {
                 float chipX = tx;
-                if (sel.cargo != CargoKind.Water) { Chip(new Rect(chipX, panel.yMax - 54, 190, 38), Cargo.Name(sel.cargo), Cargo.Color(sel.cargo), Navy, 18, ProcArt.Texture(Cargo.Icon(sel.cargo))); chipX += 200; }
-                if (sel.rules != GroundRule.None) { string g = GroundRules.Names(sel.rules); float gw = 40 + g.Length * 19; Chip(new Rect(chipX, panel.yMax - 54, gw, 38), g, Lavender, Navy, 18); chipX += gw + 10; }
-                if (sel.wind > 0) Chip(new Rect(chipX, panel.yMax - 54, 110, 38), "바람", Sky, null, 18);
+                if (sel.cargo != CargoKind.Water) { Chip(new Rect(chipX, panel.yMax - 66, 190, 42), Cargo.Name(sel.cargo), Cargo.Color(sel.cargo), Navy, 18, ProcArt.Texture(Cargo.Icon(sel.cargo))); chipX += 200; }
+                if (sel.rules != GroundRule.None) { string g = GroundRules.Names(sel.rules); float gw = 40 + g.Length * 19; Chip(new Rect(chipX, panel.yMax - 66, gw, 42), g, Lavender, Navy, 18); chipX += gw + 10; }
+                if (sel.wind > 0) Chip(new Rect(chipX, panel.yMax - 66, 110, 42), "바람", Sky, null, 18);
             }
-            if (Button(new Rect(panel.xMax - 352, panel.y + 24, 330, 110), open ? "출발!" : "잠김", Pink, 40, open ? "Space" : null, open)) { Click(); session.SelectStage(focusStage); return; }
-            if (Button(new Rect(panel.xMax - 352, panel.y + 150, 330, 60), "로비", Mute, 22)) Go(Page.Lobby);
+            if (Button(L("길 지도/출발", new Rect(panel.xMax - 352, panel.y + 60, 320, 110)), open ? "출발!" : "잠김", Pink, T("길 지도/출발", 40), open ? "Space" : null, open, Glyph(open ? "play" : "lock"))) { Click(); session.SelectStage(focusStage); return; }
         }
         void StagePicture(Rect r, StageDefinition stage, int index, bool allowed)
         {
@@ -476,11 +519,11 @@ namespace Kongjwi
             TopBar("꾸미기");
             var upper = CostumeCatalog.Upper[wardrobeFocus[0]];
             var lower = CostumeCatalog.Lower[wardrobeFocus[1]];
-            CharacterOnPedestal(At(540, 100, 360, 640), upper, lower);
+            CharacterOnPedestal(L("꾸미기/콩쥐", At(540, 100, 360, 640)), upper, lower);
             // 1P는 왼쪽에서 윗몸을, 2P는 오른쪽에서 다리를 동시에 고른다
-            WardrobePanel(At(30, 100, 470, 760), 0, "1P · 윗몸", Teal, new[] { "A", "D" }, "W");
-            WardrobePanel(At(940, 100, 470, 760), 1, "2P · 다리", Pink, new[] { "←", "→" }, "↑");
-            if (Button(At(570, 772, 300, 84), "다 골랐어요", Pink, 30, "Esc")) Go(Page.Lobby);
+            WardrobePanel(L("꾸미기/1P 판", At(30, 112, 470, 760)), 0, "1P · 윗몸", Teal, new[] { "A", "D" }, "W");
+            WardrobePanel(L("꾸미기/2P 판", At(940, 112, 470, 760)), 1, "2P · 다리", Pink, new[] { "←", "→" }, "↑");
+            if (Button(L("꾸미기/다 골랐어요", At(560, 772, 320, 90)), "다 골랐어요", Pink, T("꾸미기/다 골랐어요", 30), "Esc", true, Glyph("check"))) Go(Page.Lobby);
         }
         void WardrobePanel(Rect panel, int side, string title, Color color, string[] pick, string wear)
         {
@@ -488,7 +531,6 @@ namespace Kongjwi
             var list = CostumeCatalog.List(part);
             var equipped = CostumeCatalog.Selected(part);
             if (Time.unscaledTime < wardrobeDeniedUntil[side]) panel.x += Mathf.Sin(Time.unscaledTime * 60) * 5;
-            Round(new Rect(panel.x - 4, panel.y - 4, panel.width + 8, panel.height + 8), color, 12);
             Card(panel, Paper, 30, 5, false);
             Band(panel, color, 56, title, 30);
             // 키 안내: [A][D] 고르기   [W] 입기
@@ -497,38 +539,38 @@ namespace Kongjwi
             Text(new Rect(kx + 92, ky, 80, 38), "고르기", 18, TextAnchor.MiddleLeft, true, Navy);
             KeyCap(new Rect(kx + 186, ky, 38, 38), wear, false, 18);
             Text(new Rect(kx + 232, ky, 80, 38), "입기", 18, TextAnchor.MiddleLeft, true, Navy);
-            const int columns = 3; float cw = 136, ch = 150, gx = 12, gy = 12;
+            const int columns = 4; float cw = 100, ch = 138, gx = 8, gy = 10;
             float left = panel.x + (panel.width - (columns * cw + (columns - 1) * gx)) * .5f;
             for (int i = 0; i < list.Length; i++)
             {
                 var c = list[i];
                 var r = new Rect(left + i % columns * (cw + gx), panel.y + 116 + i / columns * (ch + gy), cw, ch);
                 bool focused = i == wardrobeFocus[side], owned = CostumeCatalog.Owned(c), wearing = equipped.id == c.id;
-                if (focused) Round(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Navy, 10);
-                Card(r, Color.white, 22, 4, false);
-                CostumeIcon(new Rect(r.x + 14, r.y + 10, r.width - 28, 92), c, owned);
+                Card(r, focused ? Yellow : Paper, 22, 4, false);
+                CostumeIcon(new Rect(r.x + 8, r.y + 8, r.width - 16, 82), c, owned);
                 if (wearing) Icon(new Rect(r.xMax - 40, r.y + 4, 36, 36), ProcArt.Texture("Check"));
                 if (!owned)
                 {
                     bool afford = !c.attendanceOnly && Wallet.Coins >= c.cost;
-                    Chip(new Rect(r.x + 12, r.yMax - 42, r.width - 24, 32), c.attendanceOnly ? "출석 선물" : $"{c.cost}", c.attendanceOnly ? Purple : afford ? Yellow : Mute, Navy, 17, c.attendanceOnly ? null : ProcArt.Texture("Coin"));
+                    Chip(new Rect(r.x + 8, r.yMax - 40, r.width - 16, 30), c.attendanceOnly ? "출석" : $"{c.cost}", c.attendanceOnly ? Purple : afford ? Yellow : Mute, Navy, 16, c.attendanceOnly ? null : ProcArt.Texture("Coin"));
                 }
-                else Text(new Rect(r.x + 4, r.yMax - 44, r.width - 8, 36), c.name, 16, TextAnchor.MiddleCenter, true);
+                else Text(new Rect(r.x + 2, r.yMax - 44, r.width - 4, 38), c.name, 14, TextAnchor.MiddleCenter, true);
                 if (GUI.Button(r, GUIContent.none, GUIStyle.none)) { if (wardrobeFocus[side] == i) TryCostume(side, i); else { wardrobeFocus[side] = i; Click(); } }
             }
             // 고른 옷 설명과 입기/사기 버튼
             var focus = list[wardrobeFocus[side]];
             var info = new Rect(panel.x + 20, panel.yMax - 190, panel.width - 40, 170);
-            Round(info, Color.white, 20);
+            Card(info, Paper);
             Text(new Rect(info.x + 18, info.y + 10, info.width - 36, 70), focus.name, 26, TextAnchor.MiddleCenter, true);
             bool own = CostumeCatalog.Owned(focus), on = equipped.id == focus.id;
             string label = on ? "입는 중" : own ? "입기" : focus.attendanceOnly ? "7일 출석 선물" : $"엽전 {focus.cost}개로 사기";
             bool can = !on && (own || (!focus.attendanceOnly && Wallet.Coins >= focus.cost));
-            if (Button(new Rect(info.x + 18, info.y + 88, info.width - 36, 66), label, can ? Pink : Mute, 24, side == 0 ? "W" : "↑", can)) TryCostume(side, wardrobeFocus[side]);
+            if (Button(new Rect(info.x + 24, info.y + 80, info.width - 48, 72), label, can ? Pink : Paper, 24, side == 0 ? "W" : "↑", can, on ? Glyph("check") : null)) TryCostume(side, wardrobeFocus[side]);
         }
         void CostumeIcon(Rect r, Costume c, bool owned)
         {
             var dim = owned ? Color.white : new Color(.78f, .78f, .82f);
+            if (c.Layer) { LayerIcon(r, c.Layer, dim); return; }
             if (c.part == CostumePart.Upper)
             {
                 Color jar = c.jar.a > 0 ? c.jar : new Color(.72f, .45f, .28f);
@@ -546,6 +588,28 @@ namespace Kongjwi
             }
         }
 
+        // 옷 조각 그림에서 그려진 부분만 잘라 칸에 맞춰 보여 준다.
+        static readonly System.Collections.Generic.Dictionary<Texture2D, Rect> layerBounds = new System.Collections.Generic.Dictionary<Texture2D, Rect>();
+        void LayerIcon(Rect r, Texture2D t, Color tint)
+        {
+            if (!Repaint) return;
+            if (!layerBounds.TryGetValue(t, out var uv))
+            {
+                int x0 = t.width, y0 = t.height, x1 = 0, y1 = 0;
+                try
+                {
+                    var px = t.GetPixels32();
+                    for (int y = 0; y < t.height; y += 2) for (int x = 0; x < t.width; x += 2)
+                        if (px[y * t.width + x].a > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+                }
+                catch { }
+                uv = x1 > x0 ? new Rect((float)x0 / t.width, (float)y0 / t.height, (float)(x1 - x0 + 2) / t.width, (float)(y1 - y0 + 2) / t.height) : new Rect(0, 0, 1, 1);
+                layerBounds[t] = uv;
+            }
+            float aspect = uv.width * t.width / Mathf.Max(1, uv.height * t.height);
+            var fit = aspect > r.width / r.height ? new Rect(r.x, r.center.y - r.width / aspect * .5f, r.width, r.width / aspect) : new Rect(r.center.x - r.height * aspect * .5f, r.y, r.height * aspect, r.height);
+            var old = GUI.color; GUI.color = old * tint; GUI.DrawTextureWithTexCoords(fit, t, uv); GUI.color = old;
+        }
         // ================================================================ records
         void RecordsScreen()
         {
@@ -655,11 +719,10 @@ namespace Kongjwi
             var stage = session.CurrentStage;
             Background(new Color(1f, .6f, .82f), new Color(.6f, .5f, 1f), new Vector2(W * .7f, H * .5f));
             // 이름 띠
-            Round(new Rect(-30, 34, ox + 700, 92), Navy, 30);
-            Round(new Rect(-30, 30, ox + 692, 86), Pink, 28);
-            OText(new Rect(ox + 50, 30, 640, 86), (session.IsEndless || session.IsDaily ? "" : $"{session.StageIndex + 1}. ") + stage.displayName, 40, TextAnchor.MiddleLeft, Color.white, Navy, 4);
+            string name = (session.IsEndless || session.IsDaily ? "" : $"{session.StageIndex + 1}. ") + stage.displayName;
+            Ribbon(L("불러오기/길 이름", At(120, 36, Mathf.Max(300, name.Length * 40 + 40), 76)), Pink, name, T("불러오기/길 이름", 38));
             // 큰 그림
-            var pic = At(50, 150, 820, 520);
+            var pic = L("불러오기/그림", At(50, 150, 820, 520));
             Card(pic, Color.white, 34, 6);
             var inner = new Rect(pic.x + 16, pic.y + 16, pic.width - 32, pic.height - 32);
             var bg = StorybookPresentation.SoftBackground;
@@ -672,7 +735,7 @@ namespace Kongjwi
             // 오른쪽: 설명과 별 기준
             float x = ox + 900;
             Card(new Rect(x - 26, oy + 132, 530, 540), Color.white, 20, 4);
-            Text(new Rect(x, oy + 160, 480, 190), stage.description, 22, TextAnchor.UpperLeft, true, Navy);
+            Text(new Rect(x, oy + 168, 480, 180), stage.description, 22, TextAnchor.UpperLeft, true, Navy);
             if (!session.IsEndless && (stage.cargo != CargoKind.Water || stage.rules != GroundRule.None))
             {
                 Chip(new Rect(x, oy + 352, 220, 40), Cargo.Name(stage.cargo), Cargo.Color(stage.cargo), Navy, 19, ProcArt.Texture(Cargo.Icon(stage.cargo)));
@@ -699,9 +762,7 @@ namespace Kongjwi
             float p = session.LoadingProgress;
             string dots = new string('.', 1 + (int)(Time.unscaledTime * 3) % 3);
             OText(At(54, 700, 500, 46), "길을 준비하는 중" + dots, 28, TextAnchor.MiddleLeft, Color.white, Navy, 3);
-            var bar = At(54, 752, 816, 24);
-            Round(bar, Navy, 12);
-            Round(new Rect(bar.x + 4, bar.y + 4, Mathf.Max(16, (bar.width - 8) * Mathf.SmoothStep(0, 1, p)), bar.height - 8), Yellow, 8);
+            Bar(L("불러오기/막대", At(54, 748, 816, 32)), Mathf.SmoothStep(0, 1, p), Yellow);
             int tip = Mathf.Abs((int)(session.LoadingStarted * 7)) % Tips.Length;
             Text(At(54, 790, 816, 48), Tips[tip], 20, TextAnchor.MiddleLeft, true, Navy);
             if (p > .85f) Veil((p - .85f) / .15f * .25f);
@@ -714,17 +775,17 @@ namespace Kongjwi
             bool solo = session.Mode == PlayMode.Solo;
             float cx = W * .5f, y = H - 330;
             var info = InfoFor(session.Mode);
-            Chip(new Rect(cx - 160, y - 64, 320, 46), info.name, info.color, null, 22);
-            if (solo) PlayerReady(new Rect(cx - 210, y, 420, 230), 0);
-            else { PlayerReady(new Rect(cx - 440, y, 420, 230), 1); PlayerReady(new Rect(cx + 20, y, 420, 230), 2); }
+            Chip(new Rect(cx - 160, y - 70, 320, 54), info.name, info.color == Pink ? Pink : Paper, Navy, 22);
+            if (solo) PlayerReady(L("준비/혼자 판", new Rect(cx - 210, y, 420, 230)), 0);
+            else { PlayerReady(L("준비/1P 판", new Rect(cx - 440, y, 420, 230)), 1); PlayerReady(L("준비/2P 판", new Rect(cx + 20, y, 420, 230)), 2); }
             int cakes = Inventory.Count(Inventory.RiceCake);
-            if (cakes > 0 && session.CountdownStarted < 0)
+            if (Features.RiceCakeCarry && cakes > 0 && session.CountdownStarted < 0)
             {
                 if (Button(new Rect(cx - 190, H - 86, 380, 64), session.CarryRiceCake ? $"떡 챙김! (가방 {cakes}개)" : $"떡 챙기기 (가방 {cakes}개)", session.CarryRiceCake ? Pink : Mute, 21, "Tab", true, ProcArt.Texture("RiceCake")))
                 { session.CarryRiceCake = !session.CarryRiceCake; Click(); }
             }
             if (session.IsRace) RivalPicker(new Rect(cx - 330, 128, 660, 84));
-            if (Button(new Rect(24, H - 86, 200, 62), "뒤로", Mute, 21)) OpenStagePicker();
+            if (RoundButton(L("준비/뒤로", new Rect(24, H - 196, 76, 76)), Glyph("back"))) OpenStagePicker();
             // 3, 2, 1
             float left = session.CountdownLeft;
             if (left > 0)
@@ -770,7 +831,7 @@ namespace Kongjwi
             if (ready)
             {
                 var stamp = new Rect(r.center.x - 130, r.yMax - 64, 260, 50);
-                Chip(stamp, "준비 완료!", Green, null, 24, ProcArt.Texture("Check"));
+                Chip(stamp, "준비 완료!", Green, Navy, 24, Or(Glyph("check"), ProcArt.Texture("Check")));
             }
             else Text(new Rect(r.x, r.yMax - 66, r.width, 50), player == 0 ? "아무 키나 눌러서 준비!" : "둘 중 아무 키나 눌러서 준비!", 21, TextAnchor.MiddleCenter, true, Navy);
             if (!ready && GUI.Button(r, GUIContent.none, GUIStyle.none)) { if (player == 0) session.ReadyAll(); else session.MarkReady(player); }

@@ -174,7 +174,7 @@ namespace Kongjwi
         [Header("걸음 입력 처리 / Step input buffer")]
         [Tooltip("발이 움직이는 동안 눌러 둔 걸음을 몇 개까지 기억할지. 넘치면 가장 오래된 입력부터 버립니다.")]
         [Range(1, 6)] public int stepBufferSize = 2;
-        [Tooltip("다음 차례가 된 예약 걸음이, 움직이는 발도 없는데 이 시간(초) 넘게 못 나가면 버립니다 (헛디딤 뒤 한참 늦게 걷는 것 방지). 앞 걸음을 기다리는 시간은 세지 않습니다. 0이면 버리지 않습니다.")]
+        [Tooltip("다음 차례가 된 예약 걸음이, 움직이는 발도 없는데 받치는 발이 땅에 없어서(구멍에 걸림 등) 이 시간(초) 넘게 못 나가면 버립니다. 앞 걸음이나 착지를 기다리는 시간은 세지 않습니다. 0이면 버리지 않습니다.")]
         [Min(0)] public float stepBufferSeconds = .6f;
         [Tooltip("에디터 콘솔에 걸음 입력 처리 결과를 찍습니다.")]
         public bool logStepInput;

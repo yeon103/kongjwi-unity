@@ -17,6 +17,11 @@ namespace Kongjwi
         [Min(0)] public float spillFadeSpeed = 2.5f;
         [Tooltip("물이 멈춘 뒤 넘침 소리가 사라지는 속도.")]
         [Min(0)] public float spillDecaySpeed = 5;
+        [Header("배경음악 / Music")]
+        [Tooltip("배경음악 크기. 0이면 끕니다. 길마다 다른 곡이 코드로 만들어집니다(StageMusic).")]
+        [Range(0, 1)] public float musicVolume = .32f;
+        [Tooltip("곡이 바뀌거나 쉬기·넘어짐 때 소리가 줄고 커지는 데 걸리는 시간(초).")]
+        [Min(.05f)] public float musicFadeSeconds = 1.2f;
         [Header("발소리 음높이 / Step pitch")]
         [Tooltip("작은 걸음일 때(x)와 큰 걸음일 때(y)의 음높이. 큰 걸음이 더 묵직하게 들립니다.")]
         public Vector2 stepPitchBySize = new Vector2(1.1f, .88f);
@@ -28,7 +33,11 @@ namespace Kongjwi
         int nextPitched;
         AudioSource spillSource;
         float spillTarget;
-        void Awake() { if (PlayerPrefs.HasKey(MutedKey)) muted = PlayerPrefs.GetInt(MutedKey) != 0; }
+        void Awake()
+        {
+            if (PlayerPrefs.HasKey(MutedKey)) muted = PlayerPrefs.GetInt(MutedKey) != 0;
+            if (!GetComponent<StageMusic>()) gameObject.AddComponent<StageMusic>().sound = this;
+        }
         public void SetMuted(bool value)
         {
             muted = value;

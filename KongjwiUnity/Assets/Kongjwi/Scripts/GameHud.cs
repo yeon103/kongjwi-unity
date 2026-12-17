@@ -40,6 +40,55 @@ namespace Kongjwi
         // 아래 비율은 잘라 낸 그림에서 잰 값: 늘리면 안 되는 테두리/끝 조각의 크기.
         static Texture2D Art(string name) => UiKit.Get(name);
         static Texture2D Or(Texture2D a, Texture2D b) => a ? a : b;
+        // 새 UI 그림 (ui_*): 기준 시안(스테이지 클리어 창)과 같은 굵은 갈색 선 + 납작한 색.
+        static Texture2D Ui(string name) => UiKit.Get("ui_" + name);
+        // 인스펙터 조절값 (Resources/HudTuning). L: 자리·크기, T: 글씨 크기. id는 "화면/요소".
+        static HudTuning Lay => HudTuning.Current;
+        readonly List<KeyValuePair<Rect, string>> nameTags = new List<KeyValuePair<Rect, string>>();
+        Rect L(string id, Rect r)
+        {
+            r = Fit(Lay.Apply(id, r), id.EndsWith("/창"));
+            if (Lay.showNames && Repaint) nameTags.Add(new KeyValuePair<Rect, string>(r, id));
+            return r;
+        }
+        // 어떤 화면 크기, 어떤 조절값이어도 화면 밖으로 나가지 않게 줄이고 안으로 민다.
+        // 큰 창(/창)은 지붕·기둥·주춧돌이 판 밖으로 튀어나오므로 그만큼 더 여유를 둔다.
+        Rect Fit(Rect r, bool gate)
+        {
+            const float m = 8;
+            float left = m, right = m, top = m, bottom = m;
+            if (gate) { left = right = 168; top = Lay.gateRoof + 10; bottom = 85; }
+            float maxW = W - left - right, maxH = H - top - bottom;
+            float k = Mathf.Min(1, maxW / Mathf.Max(1, r.width), maxH / Mathf.Max(1, r.height));
+            if (k < 1) { var c = r.center; r.size *= k; r.center = c; }
+            r.x = Mathf.Clamp(r.x, left, Mathf.Max(left, W - right - r.width));
+            r.y = Mathf.Clamp(r.y, top, Mathf.Max(top, H - bottom - r.height));
+            return r;
+        }
+        int T(string id, int size) => Lay.Text(id, size);
+        void NameTags()
+        {
+            if (!Lay.showNames || !Repaint) { nameTags.Clear(); return; }
+            foreach (var t in nameTags)
+            {
+                var r = t.Key;
+                Ink.Fill(new Rect(r.x, r.y, r.width, 2), new Color(1, 0, .5f, .8f)); Ink.Fill(new Rect(r.x, r.yMax - 2, r.width, 2), new Color(1, 0, .5f, .8f));
+                Ink.Fill(new Rect(r.x, r.y, 2, r.height), new Color(1, 0, .5f, .8f)); Ink.Fill(new Rect(r.xMax - 2, r.y, 2, r.height), new Color(1, 0, .5f, .8f));
+                float w = t.Value.Length * 15 + 12;
+                Ink.Fill(new Rect(r.x, r.y - 22, w, 22), new Color(0, 0, 0, .75f));
+                Text(new Rect(r.x + 6, r.y - 22, w, 22), t.Value, 15, TextAnchor.MiddleLeft, true, Color.white);
+            }
+            nameTags.Clear();
+        }
+        static Texture2D Glyph(string name) => UiKit.Get("ui_ico_" + name);
+        // 아래 비율은 새 그림에서 잰 값.
+        const float PanelTex = .1f;                     // ui_panel: 모서리 (짧은 변 대비)
+        const float PanelScreen = 30;                   // 화면에서 모서리 크기
+        const float PanelInset = 16;                    // 판 안쪽 글씨가 나무 테두리를 피하는 만큼
+        const float UiRibbonEnd = .2f;                  // ui_ribbon: 꼬리 포함 양 끝 (너비 대비)
+        static readonly Vector4 UiRibbonPad = new Vector4(.73f, .73f, .12f, .78f);
+        static readonly Vector4 UiGateTex = new Vector4(.139f, .14f, .206f, .106f);  // ui_frame_gate: 좌/우/위/아래
+        const float UiGateTop = 150;
         const float PanelBorder = .1f;                 // panel_hanji: 모서리 (짧은 변 대비)
         const float RibbonEnd = .2f;                   // ribbon_scroll: 꼬리 포함 양 끝 (너비 대비)
         static readonly Vector4 RibbonPad = new Vector4(1.3f, 1.3f, .1f, .2f); // 리본 그림이 글씨 칸보다 삐져나오는 양 (높이 대비 좌/우/위/아래)
@@ -161,47 +210,40 @@ namespace Kongjwi
             UiKit.Sliced(r, RoundTex, (float)RoundRadius / RoundSize, radius, c);
         }
         void Circle(Rect r, Color c) { if (!Repaint) return; var old = GUI.color; GUI.color = old * c; GUI.DrawTexture(r, CircleTex); GUI.color = old; }
-        // 판: 각진 모서리(8px), 가는 테두리, 옅은 그림자. 눈에 띄지 않고 내용만 받쳐 준다.
+        // 판: 한지 판 + 꿀색 나무 테두리 (ui_panel). 다른 색 판은 그 색을 살짝 입힌다.
         void Card(Rect r, Color fill, float radius = 26, float line = 4, bool shadow = true)
         {
             if (fill == Color.white) fill = Paper;
+            var panel = Ui("panel");
+            if (panel)
+            {
+                var tint = fill == Paper ? Color.white : Color.Lerp(Color.white, new Color(fill.r, fill.g, fill.b, 1), .45f);
+                if (Repaint) UiKit.Sliced(r, panel, PanelTex, Mathf.Min(Lay.panelBorder, Mathf.Min(r.width, r.height) * .18f), tint);
+                return;
+            }
             const float rad = 8;
             if (shadow) Round(new Rect(r.x, r.y + 4, r.width, r.height), new Color(Navy.r, Navy.g, Navy.b, .12f), rad);
             Round(r, new Color(Navy.r, Navy.g, Navy.b, .3f), rad);
             Round(new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4), new Color(fill.r, fill.g, fill.b, .97f), rad - 2);
         }
-        // 판 제목: 위쪽 색 줄 하나 + 제목 + 가는 구분선. 리본은 결과 창에만 쓴다.
+        // 판 제목: 제목 + 그 아래 짧은 색 줄.
         void Band(Rect card, Color color, float height, string title, int size = 30)
         {
-            Round(new Rect(card.x + 2, card.y + 2, card.width - 4, 6), color, 3);
-            if (!string.IsNullOrEmpty(title)) Text(new Rect(card.x + 16, card.y + 8, card.width - 32, height), title, Mathf.RoundToInt(size * .82f), TextAnchor.MiddleCenter, true, Navy);
-            Round(new Rect(card.x + 20, card.y + 8 + height, card.width - 40, 2), new Color(Navy.r, Navy.g, Navy.b, .12f), 1);
+            if (!string.IsNullOrEmpty(title)) Text(new Rect(card.x + 16, card.y + PanelInset * .6f, card.width - 32, height), title, Mathf.RoundToInt(size * .82f), TextAnchor.MiddleCenter, true, Navy);
+            Round(new Rect(card.center.x - 34, card.y + PanelInset * .6f + height - 6, 68, 6), color, 3);
         }
         void Ribbon(Rect r, Color tail, string title, int size)
         {
-            var art = Art("ribbon_scroll");
+            var art = Ui("ribbon");
             if (art)
             {
-                var rr = new Rect(r.x - r.height * RibbonPad.x, r.y - r.height * RibbonPad.z, r.width + r.height * (RibbonPad.x + RibbonPad.y), r.height * (1 + RibbonPad.z + RibbonPad.w));
-                UiKit.ThreeSlice(rr, art, RibbonEnd, Color.white);
+                var rr = new Rect(r.x - r.height * UiRibbonPad.x, r.y - r.height * UiRibbonPad.z, r.width + r.height * (UiRibbonPad.x + UiRibbonPad.y), r.height * (1 + UiRibbonPad.z + UiRibbonPad.w));
+                UiKit.ThreeSlice(rr, art, UiRibbonEnd, Color.white);
                 if (!string.IsNullOrEmpty(title)) Text(new Rect(r.x + 10, r.y, r.width - 20, r.height), title, size, TextAnchor.MiddleCenter, true, Navy);
                 return;
             }
-            float tw = Mathf.Clamp(r.width * .14f, 26, 60), th = r.height * .64f;
-            var dark = Color.Lerp(tail, Navy, .2f);
-            for (int side = 0; side < 2; side++)
-            {
-                var t = side == 0 ? new Rect(r.x - tw * .5f, r.y + r.height * .42f, tw, th) : new Rect(r.xMax - tw * .5f, r.y + r.height * .42f, tw, th);
-                Round(t, Navy, 8);
-                Round(new Rect(t.x + 3, t.y + 3, t.width - 6, t.height - 6), dark, 6);
-                Round(new Rect(t.x + 6, t.y + 5, t.width - 12, 5), new Color(1, 1, 1, .25f), 2);
-            }
-            float rad = Mathf.Min(r.height * .42f, 22);
-            Round(new Rect(r.x + 2, r.y + 6, r.width, r.height), new Color(Navy.r, Navy.g, Navy.b, .25f), rad);
-            Round(r, Navy, rad);
-            Round(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), Scroll, rad - 3);
-            Round(new Rect(r.x + 16, r.y + 8, r.width - 32, r.height * .26f), new Color(1, 1, 1, .35f), rad * .5f);
-            Round(new Rect(r.x + 28, r.yMax - 14, r.width - 56, 4), new Color(tail.r, tail.g, tail.b, .8f), 2);
+            Round(r, Navy, 14);
+            Round(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), Scroll, 12);
             if (!string.IsNullOrEmpty(title)) Text(new Rect(r.x + 10, r.y, r.width - 20, r.height - 4), title, size, TextAnchor.MiddleCenter, true, Navy);
         }
         // 배경색이 진하면 한지색 글씨, 밝으면 먹선색 글씨.
@@ -210,20 +252,37 @@ namespace Kongjwi
             float lum = fill.a < .5f ? 0 : fill.r * .3f + fill.g * .59f + fill.b * .11f;
             return lum < .45f ? Paper : Navy;
         }
+        // 알약 모양 그림: 양 끝 반원은 그대로, 가운데만 늘린다.
+        static void Pill(Rect r, Texture2D tex, Color tint)
+        {
+            if (!tex || !Repaint) return;
+            UiKit.ThreeSlice(r, tex, tex.height * .5f / tex.width, tint);
+        }
+        // 색 이름 -> 버튼 그림. 다홍=주 버튼, 금빛=고른 것, 옥색=두 번째 할 일, 나머지는 한지.
+        Texture2D PillFor(Color face)
+        {
+            if (face == Pink || face == Alarm) return Ui("btn_coral");
+            if (face == Yellow) return Ui("btn_gold");
+            if (face == Teal || face == Green) return Ui("btn_jade");
+            return Ui("btn_cream");
+        }
         void Chip(Rect r, string text, Color fill, Color? textColor = null, int size = 18, Texture2D icon = null)
         {
             if (fill == Color.white) fill = Paper;
-            Round(r, fill, Mathf.Min(6, r.height * .5f));
-            if (icon) { GUI.DrawTexture(new Rect(r.x + 8, r.y + 4, r.height - 8, r.height - 8), icon, ScaleMode.ScaleToFit); r.xMin += r.height - 4; }
-            var c = textColor ?? TextOn(fill);
-            if (c == Color.white && fill.a >= .5f) c = TextOn(fill);
-            Text(r, text, size, TextAnchor.MiddleCenter, true, c);
+            var tex = fill == Pink || fill == Alarm || fill == Yellow || fill == Teal || fill == Green ? PillFor(fill) : Ui("chip");
+            if (tex) { if (Repaint) UiKit.ThreeSlice(r, tex, tex.height * .42f / tex.width, Color.white); }
+            else Round(r, fill, Mathf.Min(6, r.height * .5f));
+            var inner = new Rect(r.x, r.y - r.height * .04f, r.width, r.height);
+            if (icon) { float s = r.height * .78f; GUI.DrawTexture(new Rect(r.x + r.height * .3f, r.center.y - s * .55f, s, s), icon, ScaleMode.ScaleToFit); inner.xMin += r.height * .3f + s * .8f; }
+            var c = textColor ?? Navy;
+            if (tex && (c == Color.white || c == Paper)) c = Navy;
+            Text(inner, text, size, TextAnchor.MiddleCenter, true, c);
         }
         // 글씨는 한 가지 둥근 고딕(Jua)만 쓰고, 15보다 작게 쓰지 않는다.
         const int MinFont = 15;
         void Text(Rect rect, string value, int size, TextAnchor anchor = TextAnchor.UpperLeft, bool bold = false, Color? color = null)
         {
-            size = Mathf.Max(MinFont, size);
+            size = Mathf.Max(MinFont, Mathf.RoundToInt(size * Lay.allText));
             int key = size | ((int)anchor << 10);
             if (!styles.TryGetValue(key, out var style))
                 styles[key] = style = new GUIStyle(GUI.skin.label) { fontSize = size, alignment = anchor, wordWrap = true, richText = false, padding = new RectOffset(), clipping = TextClipping.Overflow };
@@ -249,45 +308,63 @@ namespace Kongjwi
             }
             Text(r, value, size, anchor, true, fill);
         }
-        // 버튼: 주 버튼(다홍)만 진하게 칠하고, 나머지는 한지색 + 가는 테두리로 조용하게.
-        // 마우스를 올려도 아무것도 바뀌지 않는다(깜빡임 없음). 누르는 동안만 살짝 눌린다.
+        // 버튼: 기준 시안의 알약 버튼(ui_btn_*). 그림 글자(아이콘) + 글씨.
+        // 마우스를 올리면 살짝 떠오르고(한지 버튼은 금빛으로), 누르면 눌린다. 단축키는 버튼에 쓰지 않는다.
         bool Button(Rect r, string label, Color face, int size = 26, string key = null, bool enabled = true, Texture2D icon = null)
         {
-            bool held = enabled && r.Contains(Event.current.mousePosition) && Input.GetMouseButton(0);
-            bool primary = enabled && (face == Pink || face == Alarm);
-            float rad = Mathf.Min(10, r.height * .25f), lip = primary ? 5 : 3;
-            var body = new Rect(r.x, r.y + (held ? lip - 1 : 0), r.width, r.height - lip);
-            if (enabled)
-            {
-                Round(new Rect(r.x, r.y + lip, r.width, r.height - lip), primary ? Color.Lerp(Pink, Navy, .45f) : new Color(Navy.r, Navy.g, Navy.b, .25f), rad);
-                Round(body, primary ? Navy : new Color(Navy.r, Navy.g, Navy.b, .45f), rad);
-                Round(new Rect(body.x + 2, body.y + 2, body.width - 4, body.height - 4), primary ? Pink : Paper, rad - 2);
-            }
-            else Round(body, new Color(Paper.r, Paper.g, Paper.b, .55f), rad);
+            bool over = enabled && r.Contains(Event.current.mousePosition);
+            bool held = over && Input.GetMouseButton(0);
+            var tex = !enabled ? Ui("btn_cream") : over && PillFor(face) == Ui("btn_cream") ? Ui("btn_gold") : PillFor(face);
+            var body = new Rect(r.x, r.y + (held ? r.height * .05f : over ? -2 : 0), r.width, r.height);
+            if (tex) Pill(body, tex, !enabled ? new Color(1, 1, 1, .5f) : held ? new Color(.9f, .88f, .86f) : Color.white);
+            else Round(body, enabled ? Paper : new Color(Paper.r, Paper.g, Paper.b, .55f), 10);
             Color ink = enabled ? Navy : new Color(Navy.r, Navy.g, Navy.b, .4f);
-            Rect content = body;
-            if (primary && !string.IsNullOrEmpty(key))
-            {
-                float kw = Mathf.Max(30, key.Length * 10 + 14);
-                var kr = new Rect(body.xMax - kw - 8, body.y, kw, body.height);
-                Text(kr, key, 15, TextAnchor.MiddleCenter, false, new Color(ink.r, ink.g, ink.b, ink.a * .55f));
-                content.xMax = kr.x;
-            }
+            // 아래 턱만큼 글씨를 조금 위로
+            var content = new Rect(body.x + body.height * .3f, body.y - body.height * .05f, body.width - body.height * .6f, body.height);
             if (icon)
             {
-                float s = Mathf.Min(body.height - 16, 44);
-                GUI.DrawTexture(new Rect(content.x + 14, body.center.y - s * .5f, s, s), icon, ScaleMode.ScaleToFit);
-                content.xMin += s + 14;
+                // 그림 + 글씨를 한 덩어리로 가운데에. 넓으면 그림은 왼쪽 끝에.
+                float s = Mathf.Min(body.height * .5f, 56) * Lay.buttonIcon;
+                float tw = string.IsNullOrEmpty(label) ? 0 : label.Length * size * .92f;
+                bool alone = tw <= 0 || s + 10 + tw > content.width;
+                if (alone) Icon(new Rect(body.center.x - s * .5f, content.center.y - s * .5f, s, s), icon, ink);
+                else
+                {
+                    bool wide = content.width > s * 2 + 20 + tw;
+                    float gx = wide ? content.x : content.center.x - (s + 10 + tw) * .5f;
+                    Icon(new Rect(gx, content.center.y - s * .5f, s, s), icon, ink);
+                    content = wide ? new Rect(content.x + s, content.y, content.width - s * 2, content.height) : new Rect(gx + s + 10, content.y, tw, content.height);
+                    Text(content, label, size, TextAnchor.MiddleCenter, true, ink);
+                }
             }
-            Text(content, label, size, TextAnchor.MiddleCenter, true, ink);
+            else if (!string.IsNullOrEmpty(label)) Text(content, label, size, TextAnchor.MiddleCenter, true, ink);
+            return enabled && GUI.Button(r, GUIContent.none, GUIStyle.none);
+        }
+        // 동그란 그림 버튼 (다시, 쉬기, 뒤로 같은 것)
+        bool RoundButton(Rect r, Texture2D glyph, bool enabled = true, bool lit = false)
+        {
+            bool over = enabled && r.Contains(Event.current.mousePosition);
+            bool held = over && Input.GetMouseButton(0);
+            var tex = Ui("btn_round");
+            var body = new Rect(r.x, r.y + (held ? r.height * .05f : over ? -2 : 0), r.width, r.height);
+            var tint = !enabled ? new Color(1, 1, 1, .5f) : lit || over ? new Color(1f, .88f, .55f) : held ? new Color(.9f, .88f, .86f) : Color.white;
+            if (tex) UiKit.Image(body, tex, tint); else Circle(body, Paper);
+            float s = body.height * .48f;
+            Icon(new Rect(body.center.x - s * .5f, body.center.y - s * .58f, s, s), glyph);
             return enabled && GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
         void KeyCap(Rect r, string label, bool lit, int size = 26)
         {
-            Round(new Rect(r.x, r.y + 4, r.width, r.height), new Color(Navy.r, Navy.g, Navy.b, .35f), 6);
-            Round(new Rect(r.x, r.y + (lit ? 3 : 0), r.width, r.height), Navy, 6);
-            Round(new Rect(r.x + 2, r.y + 2 + (lit ? 3 : 0), r.width - 4, r.height - 4), lit ? Yellow : Paper, 5);
-            Text(new Rect(r.x, r.y + (lit ? 4 : 0), r.width, r.height), label, size, TextAnchor.MiddleCenter, true, Navy);
+            var tex = Ui("chip");
+            var body = new Rect(r.x, r.y + (lit ? 3 : 0), r.width, r.height);
+            if (tex) { if (Repaint) UiKit.Sliced(body, tex, .42f, Mathf.Min(r.width, r.height) * .38f, lit ? new Color(1f, .82f, .4f) : Color.white); }
+            else
+            {
+                Round(new Rect(r.x, r.y + 4, r.width, r.height), new Color(Navy.r, Navy.g, Navy.b, .35f), 6);
+                Round(body, Navy, 6);
+                Round(new Rect(body.x + 2, body.y + 2, body.width - 4, body.height - 4), lit ? Yellow : Paper, 5);
+            }
+            Text(new Rect(body.x, body.y - r.height * .05f, body.width, body.height), label, size, TextAnchor.MiddleCenter, true, Navy);
         }
 
         // 배경: 파란 하늘, 흘러가는 구름, 먼 산, 기와 얹은 돌담, 흙 마당. (예전 색 인자는 무시하고 어느 화면이나 같은 마을)
@@ -295,12 +372,12 @@ namespace Kongjwi
         {
             if (!Repaint) return;
             float t = Time.unscaledTime;
-            var village = Art("bg_village");
+            var village = Or(Ui("bg_menu"), Art("bg_village"));
             if (village)
             {
                 GUI.DrawTexture(new Rect(0, 0, W, H), village, ScaleMode.ScaleAndCrop);
                 // 배경은 한 걸음 뒤로: 한지색을 얇게 덮어 대비를 줄인다.
-                GUI.color = new Color(Paper.r, Paper.g, Paper.b, .4f);
+                GUI.color = new Color(Paper.r, Paper.g, Paper.b, Ui("bg_menu") ? .18f : .4f);
                 GUI.DrawTexture(new Rect(0, 0, W, H), Texture2D.whiteTexture);
                 GUI.color = Color.white;
                 return;
@@ -357,6 +434,33 @@ namespace Kongjwi
         void HanokFrame(Rect r, string title, Color accent, int titleSize = 40)
         {
             float t = Time.unscaledTime;
+            var ugate = Ui("frame_gate");
+            if (ugate)
+            {
+                float s = Lay.gateRoof / (UiGateTex.z * ugate.height);
+                var px = new Vector4(UiGateTex.x * ugate.width * s, UiGateTex.y * ugate.width * s, Lay.gateRoof, UiGateTex.w * ugate.height * s);
+                var outer = new Rect(r.x - px.x, r.y - px.z, r.width + px.x + px.y, r.height + px.z + px.w);
+                UiKit.Sliced9(outer, ugate, UiGateTex, px, Color.white);
+                // 들보 양 끝에 청사초롱 + 매듭 술 (살랑살랑)
+                var lantern = Ui("lantern");
+                if (lantern && Lay.lantern > 0)
+                {
+                    // 판 안이 아니라 기둥 바깥 처마 밑에 건다 (글씨·버튼을 가리지 않게)
+                    float lh = 150 * Lay.lantern, lw = lh * lantern.width / lantern.height;
+                    float postOut = px.x * .44f + lw * .5f + 6;
+                    for (int side = 0; side < 2; side++)
+                    {
+                        float cx = side == 0 ? r.x - postOut : r.xMax + postOut;
+                        var pivot = new Vector2(cx, r.y + 4);
+                        var m = GUI.matrix;
+                        GUIUtility.RotateAroundPivot(Mathf.Sin(t * 1.6f + side * 1.3f) * 3f, pivot * GUI.matrix.m00);
+                        Icon(new Rect(cx - lw * .5f, pivot.y, lw, lh), lantern);
+                        GUI.matrix = m;
+                    }
+                }
+                GateDecor(r, title, accent, titleSize, t);
+                return;
+            }
             var gate = Art("frame_gate");
             if (gate)
             {
@@ -418,14 +522,15 @@ namespace Kongjwi
             // 두루마리 제목
             if (!string.IsNullOrEmpty(title))
             {
-                float w = Art("ribbon_scroll") ? Mathf.Min(r.width - 300, Mathf.Max(240, title.Length * titleSize * .9f + 40)) : Mathf.Min(r.width - 130, Mathf.Max(360, title.Length * titleSize * .95f + 80));
-                Ribbon(new Rect(r.center.x - w * .5f, r.y - 50, w, 92), accent, title, titleSize);
+                float w = Mathf.Min(r.width - 260, Mathf.Max(220, title.Length * titleSize * .95f + 30));
+                Ribbon(new Rect(r.center.x - w * .5f, r.y - 46, w, 84), accent, title, titleSize);
             }
         }
         void Veil(float alpha) { if (Repaint) Round(new Rect(-20, -20, W + 40, H + 40), new Color(Navy.r, Navy.g, Navy.b, alpha), 1); }
         void Star(Rect rect, bool earned)
         {
-            var art = Or(Art(earned ? "star_on" : "star_off"), SuppliedArt.Texture(earned ? "StarOn" : "StarOff"));
+            if (Lay.stars != 1) { var c = rect.center; rect.size *= Lay.stars; rect.center = c; }
+            var art = Or(Ui(earned ? "star_on" : "star_off"), Or(Art(earned ? "star_on" : "star_off"), SuppliedArt.Texture(earned ? "StarOn" : "StarOff")));
             if (art) GUI.DrawTexture(rect, art, ScaleMode.ScaleToFit);
             else Ink.Star(rect, earned ? Yellow : Color.white, Navy);
         }
@@ -458,6 +563,12 @@ namespace Kongjwi
             page = session.IsEndless || session.IsDaily ? Page.Lobby : Page.Stages; focusStage = session.StageIndex;
             if (session.State != SessionState.Menu) session.ShowMenu();
         }
+        // 빌드 점검(BuildSmokeCheck)이 화면을 찍으려고 부른다.
+        public void ShowForCapture(string what)
+        {
+            lobbyMore = what == "settings";
+            page = what == "wardrobe" ? Page.Wardrobe : what == "stages" ? Page.Stages : Page.Lobby;
+        }
         void OpenLobby() { page = Page.Lobby; if (session.State != SessionState.Menu) session.ShowMenu(); }
 
         // ================================================================ input
@@ -483,7 +594,7 @@ namespace Kongjwi
                 case SessionState.Ready:
                     if (session.Loading) break;
                     if (back) OpenStagePicker();
-                    if (Input.GetKeyDown(KeyCode.Tab) && Inventory.Count(Inventory.RiceCake) > 0) { session.CarryRiceCake = !session.CarryRiceCake; Click(); }
+                    if (Features.RiceCakeCarry && Input.GetKeyDown(KeyCode.Tab) && Inventory.Count(Inventory.RiceCake) > 0) { session.CarryRiceCake = !session.CarryRiceCake; Click(); }
                     if (Input.GetKeyDown(KeyCode.Q)) { session.CycleRival(-1); Click(); }
                     if (Input.GetKeyDown(KeyCode.E)) { session.CycleRival(1); Click(); }
                     break;
@@ -492,6 +603,7 @@ namespace Kongjwi
                     break;
                 case SessionState.Cleared:
                     if (confirm) ClearPrimary(); else if (back) OpenStagePicker();
+                    else if (Input.GetKeyDown(KeyCode.G) && !session.IsRace && session.HasMyGhost) session.RetryWithGhost(true);
                     break;
                 case SessionState.Playing:
                     if (session.Character && session.Character.water.Troubled) { spillShownUntil = Time.unscaledTime + .35f; spillText = session.Character.water.Warning; }
@@ -519,6 +631,7 @@ namespace Kongjwi
                 default: PlayHud(true); TutorBubble(); break;
             }
             if (showInputDebug && session.Character) InputDebug(session.Character);
+            NameTags();
             AchievementBanner();
             GUI.matrix = matrix;
         }
@@ -577,15 +690,15 @@ namespace Kongjwi
             Weather(live);
 
             // 왼쪽 위: 몇 번 길
-            Chip(new Rect(18, 18, 340, 50), $"{StageNumber}. {stage.displayName}", new Color(Paper.r, Paper.g, Paper.b, .9f), Navy, 22);
-            if (stage.wind > 0) Wind(new Rect(18, 76, 220, 40), live);
+            Chip(L("게임 중/길 이름", new Rect(18, 18, 340, 58)), $"{StageNumber}. {stage.displayName}", Paper, Navy, T("게임 중/길 이름", 22));
+            if (stage.wind > 0) Wind(L("게임 중/바람", new Rect(18, 84, 220, 46)), live);
 
             // 가운데 위: 물 게이지 (별 기준선이 그어져 있어서 지금 별 몇 개인지 숫자 없이 보인다)
-            WaterGauge(new Rect(cx - 270, 14, 540, 64), remaining, actor);
+            WaterGauge(L("게임 중/물 게이지", new Rect(cx - 270, 12, 540, 76)), remaining, actor);
 
-            // 오른쪽 위: 다시 / 쉬기 (작게)
-            if (Button(new Rect(W - 236, 16, 104, 52), "다시", Sky, 20, null, live)) session.Retry();
-            if (Button(new Rect(W - 124, 16, 106, 52), "쉬기", Purple, 20, null, live)) session.TogglePause();
+            // 오른쪽 위: 다시 / 쉬기 (동그란 그림 버튼)
+            if (RoundButton(L("게임 중/다시 버튼", new Rect(W - 172, 12, 72, 72)), Glyph("retry"), live)) session.Retry();
+            if (RoundButton(L("게임 중/쉬기 버튼", new Rect(W - 90, 12, 72, 72)), Glyph("pause"), live)) session.TogglePause();
             ModeHud();
 
             // 아래 모서리: 1P(왼쪽) / 2P(오른쪽). 가운데는 비워 둔다.
@@ -620,17 +733,17 @@ namespace Kongjwi
         }
         void ModeHud()
         {
-            float x = W - 268, y = 88;
-            var coin = ProcArt.Texture("Coin");
-            Chip(new Rect(x, y, 250, 44), $"엽전 {session.RunCoins}", new Color(Navy.r, Navy.g, Navy.b, .8f), null, 22, coin);
-            y += 52;
-            if (session.IsRace || session.IsEndless)
+            float x = W - 268, y = 94;
+            var coin = Or(Ui("coin"), ProcArt.Texture("Coin"));
+            Chip(L("게임 중/엽전", new Rect(x + 90, y, 160, 50)), $"{session.RunCoins}", Paper, Navy, T("게임 중/엽전", 24), coin);
+            y += 58;
+            if (session.IsRace || session.IsEndless || session.Ghost)
             {
                 var box = new Rect(x, y, 250, 74);
                 Card(box, Color.white, 22, 4);
                 Text(new Rect(x, y, 250, 74), session.IsEndless ? ModeText.Meters(session.Distance) : $"{session.RunTime:0.00}초", 32, TextAnchor.MiddleCenter, true);
                 y += 82;
-                float best = session.BestBefore;
+                float best = session.IsRanked ? session.BestBefore : session.CurrentRival.value;
                 bool beating = best > 0 && (session.IsEndless ? session.Distance > best : session.RunTime < best);
                 string sub = best < 0 ? "첫 기록 도전!" : session.IsEndless && beating ? "신기록 갱신 중!" : $"최고 {Value(best, session.LowerIsBetter)}";
                 Chip(new Rect(x, y, 250, 34), sub, session.IsEndless && beating ? Alarm : Teal, null, 17);
@@ -669,35 +782,46 @@ namespace Kongjwi
             int stars = StarsFor(remaining);
             var cargo = CurrentCargo;
             Color level = stars < 2 ? Alarm : cargo == CargoKind.Water ? Water : Cargo.Color(cargo);
-            Round(r, new Color(Paper.r, Paper.g, Paper.b, .92f), 8);
+            Chip(r, "", Paper);
             var jar = cargo == CargoKind.Water ? Jar(remaining) : ProcArt.Texture(Cargo.Icon(cargo));
-            if (jar) GUI.DrawTexture(new Rect(r.x + 8, r.y + 4, 56, 56), jar, ScaleMode.ScaleToFit);
-            var bar = new Rect(r.x + 74, r.y + 24, r.width - 74 - 104, 18);
-            Round(bar, new Color(Navy.r, Navy.g, Navy.b, .15f), 4);
-            Round(new Rect(bar.x, bar.y, Mathf.Max(8, bar.width * Mathf.Clamp01(remaining / 100)), bar.height), level, 4);
+            if (jar) GUI.DrawTexture(new Rect(r.x + 14, r.y + 6, 58, 58), jar, ScaleMode.ScaleToFit);
+            var bar = new Rect(r.x + 82, r.y + 22, r.width - 82 - 112, 26);
+            Bar(bar, Mathf.Clamp01(remaining / 100), level);
             float two = actor ? actor.settings.twoStarWater : 100f / 3f, three = actor ? actor.settings.threeStarWater : 200f / 3f;
             foreach (float mark in new[] { two, three })
-                Round(new Rect(bar.x + bar.width * mark / 100 - 1, bar.y - 6, 3, bar.height + 12), Navy, 1);
-            Text(new Rect(bar.xMax + 6, r.y, r.xMax - bar.xMax - 10, r.height), $"{remaining:0}%", 30, TextAnchor.MiddleCenter, true, stars < 2 ? Alarm : Navy);
-            Stars(r.center.x - 46, r.yMax + 6, 28, stars, 4);
+                Round(new Rect(bar.x + bar.width * mark / 100 - 1.5f, bar.y - 5, 3, bar.height + 10), Navy, 1);
+            Text(new Rect(bar.xMax + 4, r.y - 4, r.xMax - bar.xMax - 18, r.height), $"{remaining:0}%", 30, TextAnchor.MiddleCenter, true, stars < 2 ? Alarm : Navy);
+            Stars(r.center.x - 48, r.yMax + 2, 30, stars, 3);
+        }
+        // 가로 막대: 홈 + 채움
+        void Bar(Rect bar, float fill, Color color)
+        {
+            var track = Ui("bar");
+            if (track) { if (Repaint) UiKit.ThreeSlice(bar, track, track.height * .5f / track.width, Color.white); }
+            else Round(bar, new Color(Navy.r, Navy.g, Navy.b, .15f), bar.height * .5f);
+            float pad = bar.height * .2f;
+            var inner = new Rect(bar.x + pad, bar.y + pad, bar.width - pad * 2, bar.height - pad * 2);
+            if (fill > 0) Round(new Rect(inner.x, inner.y, Mathf.Max(inner.height, inner.width * fill), inner.height), color, inner.height * .5f);
         }
         void PlayerCorners()
         {
-            if (session.Mode == PlayMode.Solo) { PlayerCorner(new Rect(18, H - 96, 380, 78), 0); return; }
-            PlayerCorner(new Rect(18, H - 96, 290, 78), 1);
-            PlayerCorner(new Rect(W - 308, H - 96, 290, 78), 2);
+            if (session.Mode == PlayMode.Solo) { PlayerCorner(L("게임 중/혼자 키 판", new Rect(18, H - 96, 380, 78)), 0); return; }
+            PlayerCorner(L("게임 중/1P 키 판", new Rect(18, H - 96, 290, 78)), 1);
+            PlayerCorner(L("게임 중/2P 키 판", new Rect(W - 308, H - 96, 290, 78)), 2);
         }
         void PlayerCorner(Rect r, int player)
         {
             Color color = player == 2 ? Pink : player == 1 ? Teal : Sky;
-            Round(r, new Color(Paper.r, Paper.g, Paper.b, .9f), 8);
-            Round(new Rect(r.x, r.y, 8, r.height), color, 4);
+            var plate = Ui("chip");
+            if (plate) { if (Repaint) UiKit.Sliced(r, plate, .42f, r.height * .34f, Color.white); }
+            else Card(r, Paper);
             bool upper = player == 0 || UpperIs(player);
-            Text(new Rect(r.x + 20, r.y + 6, 110, 34), player == 0 ? "혼자" : $"{player}P", 24, TextAnchor.MiddleLeft, true, Navy);
-            Text(new Rect(r.x + 20, r.y + 40, 110, 30), player == 0 ? "윗몸+다리" : upper ? "윗몸" : "다리", 18, TextAnchor.MiddleLeft, true, Mute);
+            float pad = r.height * .3f;
+            Text(new Rect(r.x + pad, r.y + r.height * .1f, 120, r.height * .45f), player == 0 ? "혼자" : $"{player}P", 26, TextAnchor.MiddleLeft, true, Color.Lerp(color, Navy, .35f));
+            Text(new Rect(r.x + pad, r.y + r.height * .52f, 120, r.height * .32f), player == 0 ? "윗몸+다리" : upper ? "윗몸" : "다리", 18, TextAnchor.MiddleLeft, true, new Color(Navy.r, Navy.g, Navy.b, .7f));
             string[] keys = player == 1 ? new[] { "A", "D" } : player == 2 ? new[] { "←", "→" } : new[] { "A", "D", "←", "→" };
-            float cap = 52, gap = 8, kx = r.xMax - 12 - keys.Length * cap - (keys.Length - 1) * gap;
-            for (int i = 0; i < keys.Length; i++) KeyCap(new Rect(kx + i * (cap + gap), r.y + 10, cap, cap), keys[i], KeyHeld(keys[i]), 24);
+            float cap = r.height * .62f, gap = 8, kx = r.xMax - pad - keys.Length * cap - (keys.Length - 1) * gap;
+            for (int i = 0; i < keys.Length; i++) KeyCap(new Rect(kx + i * (cap + gap), r.y + (r.height - cap) * .42f, cap, cap), keys[i], KeyHeld(keys[i]), 24);
         }
         // 콩쥐 머리 위에 잠깐 뜨는 짧은 말 (물 넘침, 아이템, 두꺼비 같은 알림)
         void HeadBubble(string text, Color fill)
@@ -708,10 +832,7 @@ namespace Kongjwi
             if (actor && Camera.main) p = ToGui(actor.visual.cryOrigin ? actor.visual.cryOrigin.position : actor.transform.TransformPoint(.15f, .45f, 0));
             float w = Mathf.Min(600, text.Length * 22 + 56);
             float x = Mathf.Clamp(p.x - w * .5f, 20, W - w - 20), y = Mathf.Clamp(p.y - 150, 120, H - 200);
-            Round(new Rect(x, y + 3, w, 52), new Color(Navy.r, Navy.g, Navy.b, .2f), 8);
-            Round(new Rect(x, y, w, 52), Navy, 8);
-            Round(new Rect(x + 2, y + 2, w - 4, 48), fill, 7);
-            Text(new Rect(x, y, w, 52), text, 22, TextAnchor.MiddleCenter, true, TextOn(fill));
+            Chip(new Rect(x, y, w, 58), text, fill == Paper ? Paper : Alarm, Navy, 22);
         }
 
         // 콩쥐 튜토리얼 / 넘어짐 도움말 말풍선
@@ -722,7 +843,7 @@ namespace Kongjwi
             bool danger = tutor.Danger;
             if (Tutor.Frozen) Veil(danger ? .28f : .35f);
             float shake = danger ? Mathf.Sin(Time.unscaledTime * 40) * 3 : 0;
-            var r = new Rect(W * .5f - 330 + shake, H - 300, 760, 230);
+            var r = L("게임 중/콩쥐 말풍선", new Rect(W * .5f - 330 + shake, H - 300, 760, 230));
             if (danger) Round(new Rect(r.x - 8, r.y - 8, r.width + 16, r.height + 16), new Color(Alarm.r, Alarm.g, Alarm.b, .5f + .3f * Mathf.Sin(Time.unscaledTime * 10)), 38);
             Card(r, Color.white, 32, 5);
             // 꼬리
@@ -771,17 +892,23 @@ namespace Kongjwi
         void PauseCard()
         {
             Veil(.45f);
-            var card = At(450, 200, 540, 560);
-            HanokFrame(card, "잠깐 쉬어가자", Purple, 36);
-            float x = card.x + 110, w = card.width - 220, y = card.y + 70;
-            if (Button(new Rect(x, y, w, 74), "계속하기", Pink, 28, "Esc")) session.TogglePause();
-            y += 88;
-            if (Button(new Rect(x, y, w, 64), "처음부터 다시", Sky, 24, "R")) { session.TogglePause(); session.Retry(); }
-            y += 76;
-            if (Button(new Rect(x, y, w, 64), session.IsEndless ? "처음 화면으로" : "길 고르기", Teal, 24)) OpenStagePicker();
-            y += 76;
-            if (Button(new Rect(x, y, w * .48f, 58), session.sound.muted ? "소리 끔" : "소리 켬", Mute, 20, "M")) ToggleSound();
-            if (Button(new Rect(x + w * .52f, y, w * .48f, 58), Tutor.HintsOn ? "도움말 켬" : "도움말 끔", Tutor.HintsOn ? Green : Mute, 20)) { Tutor.HintsOn = !Tutor.HintsOn; Click(); }
+            var card = L("쉬기/창", At(460, 250, 520, 540));
+            HanokFrame(card, "잠깐 쉬어가자", Purple, T("쉬기/창", 34));
+            float x = card.x + 80, w = card.width - 160, y = card.y + 96;
+            if (Button(L("쉬기/계속하기", new Rect(x, y, w, 92)), "계속하기", Pink, T("쉬기/계속하기", 30), "Esc", true, Glyph("play"))) session.TogglePause();
+            y += 106;
+            if (Button(L("쉬기/처음부터", new Rect(x, y, w, 80)), "처음부터", Paper, T("쉬기/처음부터", 26), "R", true, Glyph("retry"))) { session.TogglePause(); session.Retry(); }
+            y += 92;
+            if (Button(L("쉬기/길 지도", new Rect(x, y, w, 80)), session.IsEndless ? "처음 화면" : "길 지도", Paper, T("쉬기/길 지도", 26), null, true, Glyph(session.IsEndless ? "home" : "map"))) OpenStagePicker();
+            y += 100;
+            // 작은 동그라미 두 개: 소리 / 넘어질 때 알려 주기
+            float rs = 72;
+            var rowR = L("쉬기/소리·도움말 줄", new Rect(card.center.x - rs - 100, y, rs * 2 + 200, rs + 28));
+            y = rowR.y; rs = rowR.height - 28; float rcx = rowR.center.x;
+            if (RoundButton(new Rect(rcx - rs - 60, y, rs, rs), Glyph(session.sound.muted ? "mute" : "sound"))) ToggleSound();
+            Text(new Rect(rcx - rs - 100, y + rs + 2, rs + 80, 26), session.sound.muted ? "소리 끔" : "소리 켬", 17, TextAnchor.MiddleCenter, true);
+            if (RoundButton(new Rect(rcx + 60, y, rs, rs), Glyph("check"), true, Tutor.HintsOn)) { Tutor.HintsOn = !Tutor.HintsOn; Click(); }
+            Text(new Rect(rcx + 20, y + rs + 2, rs + 80, 26), Tutor.HintsOn ? "도움말 켬" : "도움말 끔", 17, TextAnchor.MiddleCenter, true);
         }
         void Crying()
         {
@@ -803,20 +930,22 @@ namespace Kongjwi
         {
             if (session.IsEndless) { EndlessResult(); return; }
             Veil(.4f);
-            var card = At(380, 190, 680, 590);
-            HanokFrame(card, session.Message, Pink, 34);
+            var card = L("넘어짐/창", At(410, 270, 620, session.SwappedThisAttempt ? 536 : 486));
+            HanokFrame(card, session.Message, Pink, T("넘어짐/창", 32));
             bool hole = session.Message.Contains("구멍");
-            Text(new Rect(card.x + 120, card.y + 70, card.width - 240, 60), hole ? "구멍 앞에서는 한 박자 쉬었다가 발을 꾹 눌러 크게!" : "발을 디딘 다음, 몸을 앞발 쪽으로 실어 줘요.", 21, TextAnchor.MiddleCenter, true);
             float water = session.Character ? session.Character.water.Remaining : 0;
-            var info = new Rect(card.x + 120, card.y + 146, card.width - 240, 110);
-            Round(info, Lavender, 18);
+            // 남은 물: 큰 항아리 + 숫자
             var jar = CurrentCargo == CargoKind.Water ? Jar(water) : ProcArt.Texture(Cargo.Icon(CurrentCargo));
-            if (jar) GUI.DrawTexture(new Rect(info.x + 16, info.y + 10, 90, 90), jar, ScaleMode.ScaleToFit);
-            Text(new Rect(info.x + 120, info.y, 320, info.height), $"남은 {Measure} {water:0}%", 30, TextAnchor.MiddleLeft, true);
+            var jr = L("넘어짐/남은 물", new Rect(card.center.x - 160, card.y + 122, 320, 118));
+            if (jar) GUI.DrawTexture(new Rect(jr.x, jr.y, jr.height, jr.height), jar, ScaleMode.ScaleToFit);
+            Text(new Rect(jr.x + jr.height + 16, jr.y, jr.width - jr.height - 16, jr.height), $"남은 {Measure}\n{water:0}%", T("넘어짐/남은 물", 34), TextAnchor.MiddleLeft, true);
+            // 한 줄 도움말
+            Chip(L("넘어짐/도움말", new Rect(card.x + 40, card.y + 256, card.width - 80, 56)), hole ? "구멍 앞에서는 한 박자 쉬고, 발을 꾹 눌러 크게!" : "발을 디딘 다음, 몸을 앞발 쪽으로 실어 줘요", Paper, Navy, T("넘어짐/도움말", 21));
             if (session.SwappedThisAttempt)
-                Chip(new Rect(card.x + 110, card.y + 276, card.width - 220, 54), $"역할 교대!  1P는 {(UpperIs(1) ? "윗몸" : "다리")}, 2P는 {(UpperIs(2) ? "윗몸" : "다리")}", Yellow, Navy, 22);
-            if (Button(new Rect(card.x + 100, card.yMax - 128, 300, 96), "다시 하기", Pink, 32, "Space")) { session.Retry(); return; }
-            if (Button(new Rect(card.xMax - 280, card.yMax - 116, 180, 72), session.IsDaily ? "로비" : "길 고르기", Teal, 22)) OpenStagePicker();
+                Chip(new Rect(card.x + 40, card.y + 324, card.width - 80, 48), $"역할 교대!  1P는 {(UpperIs(1) ? "윗몸" : "다리")}, 2P는 {(UpperIs(2) ? "윗몸" : "다리")}", Yellow, Navy, 21);
+            float by = card.yMax - 106;
+            if (Button(L("넘어짐/길 지도", new Rect(card.center.x - 250, by, 220, 82)), session.IsDaily ? "로비" : "길 지도", Paper, T("넘어짐/길 지도", 26), null, true, Glyph(session.IsDaily ? "home" : "map"))) OpenStagePicker();
+            if (Button(L("넘어짐/다시 하기", new Rect(card.center.x - 10, by, 260, 82)), "다시 하기", Pink, T("넘어짐/다시 하기", 30), "Space", true, Glyph("retry"))) { session.Retry(); return; }
         }
         void ClearCard()
         {
@@ -824,16 +953,21 @@ namespace Kongjwi
             float t = Time.unscaledTime - resultShownAt;
             int stars = session.ResultStars;
             float water = session.Character ? session.Character.water.Remaining : 0;
-            var card = At(300, 190, 840, 630);
-            HanokFrame(card, "배달 성공!", Pink, 46);
+            var card = L("성공/창", At(330, 240, 780, 560));
+            HanokFrame(card, "배달 성공!", Pink, T("성공/창", 42));
+            var starRow = L("성공/별 줄", new Rect(card.center.x - 200, card.y + 100, 400, 120));
             for (int i = 0; i < 3; i++)
             {
+                // 빈 별은 처음부터, 딴 별은 하나씩 톡톡 튀어나온다.
+                float ss = starRow.height, sg = (starRow.width - ss) * .5f;
+                var c0 = new Rect(starRow.center.x + (i - 1) * sg - ss * .5f, starRow.y + (i == 1 ? -ss * .12f : 0), ss, ss);
+                Star(c0, false);
+                if (i >= stars) continue;
                 float k = Mathf.Clamp01((t - .25f - i * .25f) * 4);
-                float size = 130 * (k < 1 ? Mathf.Sin(k * Mathf.PI * .5f) * 1.15f : 1);
-                var c = new Rect(card.center.x + (i - 1) * 160 - size * .5f, card.y + 170 + (i == 1 ? -14 : 0) - size * .5f, size, size);
-                if (size > 1) Star(c, i < stars);
+                float size = c0.width * 1.08f * (k < 1 ? Mathf.Sin(k * Mathf.PI * .5f) * 1.15f : 1);
+                if (size > 1) Star(new Rect(c0.center.x - size * .5f, c0.center.y - size * .5f, size, size), true);
             }
-            var info = new Rect(card.x + 100, card.y + 260, card.width - 200, 200);
+            var info = L("성공/기록 칸", new Rect(card.x + 90, card.y + 236, card.width - 180, 200));
             bool timed = session.IsRace;
             if (session.VillageGained > 0 || session.DailyRewarded)
                 Chip(new Rect(card.center.x - 230, card.yMax - 166, 460, 36),
@@ -851,21 +985,52 @@ namespace Kongjwi
             }
             else
             {
-                Text(new Rect(info.x, info.y + 30, info.width, 50), $"남은 {Measure} {water:0}%   ·   엽전 +{session.RunCoins}", 28, TextAnchor.MiddleCenter, true);
+                if (session.Ghost && session.CurrentRival.value > 0)
+                {
+                    bool won = session.RunTime < session.CurrentRival.value;
+                    Chip(new Rect(info.center.x - 230, info.y - 18, 460, 38), (won ? "내 기록 유령을 이겼다! " : "내 기록 유령이 더 빨랐어요 ") + ModeText.Seconds(session.RunTime), won ? Pink : Mute, null, 18);
+                }
+                else if (session.NewMyBest)
+                    Chip(new Rect(info.center.x - 230, info.y - 18, 460, 38), $"{ModeText.Seconds(session.RunTime)} · 내 기록 유령으로 남겼어요", Teal, null, 18);
+                // 한 줄: 남은 물 · 엽전
+                var jarIcon = CurrentCargo == CargoKind.Water ? Jar(water) : ProcArt.Texture(Cargo.Icon(CurrentCargo));
+                var coinIcon = Or(Ui("coin"), ProcArt.Texture("Coin"));
+                Icon(new Rect(info.center.x - 200, info.y + 26, 54, 54), jarIcon);
+                Text(new Rect(info.center.x - 140, info.y + 26, 140, 54), $"{water:0}%", 34, TextAnchor.MiddleLeft, true);
+                Icon(new Rect(info.center.x + 50, info.y + 31, 44, 44), coinIcon);
+                Text(new Rect(info.center.x + 102, info.y + 26, 120, 54), $"+{session.RunCoins}", 34, TextAnchor.MiddleLeft, true);
                 if (!session.freeStageSelectForTesting && stars > session.PreviousBest && session.PreviousBest >= 0)
-                    Text(new Rect(info.x, info.y + 90, info.width, 34), "별 최고 기록 갱신!", 20, TextAnchor.MiddleCenter, true, Alarm);
+                    Chip(new Rect(info.center.x - 100, info.y + 84, 200, 36), "별 최고 기록!", Yellow, Navy, 18);
                 if (session.Mode != PlayMode.Solo)
                 {
                     // 둘이 서로 웃고 탓할 거리: 윗몸은 흘린 물, 다리는 꽈당
                     int upperP = UpperIs(1) ? 1 : 2, lowerP = 3 - upperP;
-                    Chip(new Rect(info.x + 10, info.y + 134, info.width * .5f - 20, 52), $"{upperP}P 윗몸 · 잃은 {Measure} {Mathf.Max(0, 100 - water):0}%", upperP == 1 ? Teal : Pink, null, 20);
-                    Chip(new Rect(info.center.x + 10, info.y + 134, info.width * .5f - 20, 52), $"{lowerP}P 다리 · 꽈당 {session.Falls}번", lowerP == 1 ? Teal : Pink, null, 20);
+                    float cy = info.y + 124;
+                    Chip(new Rect(info.x, cy, info.width * .5f - 8, 48), $"{upperP}P 윗몸 · 흘린 {Measure} {Mathf.Max(0, 100 - water):0}%", Paper, Navy, 19);
+                    Chip(new Rect(info.center.x + 8, cy, info.width * .5f - 8, 48), $"{lowerP}P 다리 · 꽈당 {session.Falls}번", Paper, Navy, 19);
                 }
             }
-            float by = card.yMax - 124, bw = 196, gap = 20, bx = card.center.x - (bw * 3 + gap * 2) * .5f;
-            if (Button(new Rect(bx, by, bw, 84), "길 고르기", Lavender, 22, "Esc")) { OpenStagePicker(); return; }
-            if (Button(new Rect(bx + bw + gap, by, bw, 84), "다시", Lavender, 24, "R")) { session.Retry(); return; }
-            if (Button(new Rect(bx + (bw + gap) * 2, by, bw, 84), session.IsDaily ? "로비" : session.IsLastStage ? "다른 길" : "다음 길", Pink, 26, "Space")) ClearPrimary();
+            // 내 기록 유령이 있으면 "유령과 다시" 버튼이 하나 더 생긴다.
+            bool ghostButton = !timed && session.HasMyGhost;
+            // 기준 시안처럼: 작은 동그란 버튼들(지도 / 다시 / 유령과) + 큰 다홍 "다음 길"
+            var btnRow = L("성공/버튼 줄", new Rect(card.x + 60, card.yMax - 128, card.width - 120, 80));
+            float by = btnRow.y, rs = btnRow.height, gap = 26;
+            int rounds = ghostButton ? 3 : 2;
+            float primaryW = 250 * rs / 80, total = rounds * rs + (rounds - 1) * gap + 34 + primaryW, bx = btnRow.center.x - total * .5f;
+            if (RoundButton(new Rect(bx, by, rs, rs), Glyph("map"))) { OpenStagePicker(); return; }
+            Text(new Rect(bx - 20, by + rs, rs + 40, 26), "길 지도", 17, TextAnchor.MiddleCenter, true);
+            bx += rs + gap;
+            if (RoundButton(new Rect(bx, by, rs, rs), Glyph("retry"))) { if (timed) session.Retry(); else session.RetryWithGhost(false); return; }
+            Text(new Rect(bx - 20, by + rs, rs + 40, 26), "다시", 17, TextAnchor.MiddleCenter, true);
+            bx += rs + gap;
+            if (ghostButton)
+            {
+                if (RoundButton(new Rect(bx, by, rs, rs), Glyph("retry"), true, true)) { session.RetryWithGhost(true); return; }
+                Text(new Rect(bx - 30, by + rs, rs + 60, 26), "유령과 다시", 17, TextAnchor.MiddleCenter, true);
+                bx += rs + gap;
+            }
+            bx += 34 - gap;
+            if (Button(new Rect(bx, by - 2, primaryW, rs + 4), session.IsDaily ? "로비" : session.IsLastStage ? "다른 길" : "다음 길", Pink, T("성공/버튼 줄", 28), "Space", true, Glyph("next"))) ClearPrimary();
         }
         void InputDebug(BalanceCharacter actor)
         {
@@ -881,10 +1046,8 @@ namespace Kongjwi
         {
             if (Time.unscaledTime >= Achievements.BannerUntil || string.IsNullOrEmpty(Achievements.Banner)) return;
             float left = Achievements.BannerUntil - Time.unscaledTime, rise = Mathf.Clamp01((3.2f - left) * 6) * Mathf.Clamp01(left * 4);
-            var r = new Rect(W * .5f - 330, H - 60 - 90 * rise, 660, 66);
-            Card(r, Yellow, 33, 4);
-            Star(new Rect(r.x + 14, r.y + 8, 50, 50), true);
-            Text(new Rect(r.x + 70, r.y, r.width - 86, r.height), Achievements.Banner, 22, TextAnchor.MiddleCenter, true);
+            var r = new Rect(W * .5f - 330, H - 60 - 90 * rise, 660, 70);
+            Chip(r, Achievements.Banner, Yellow, Navy, 22, Or(Ui("star_on"), Art("star_on")));
         }
     }
 }

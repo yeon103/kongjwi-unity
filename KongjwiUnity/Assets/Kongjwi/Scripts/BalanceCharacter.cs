@@ -176,6 +176,9 @@ namespace Kongjwi
         {
             if (buffer.Count == 0) { frontBlocked = 0; return; }
             if (Walking || StepSlotFree(buffer[0].side)) return;
+            // 받치는 발이 착지 중일 뿐이면 기다린다(버리지 않음). 받치는 발이 아예 땅에 없을 때만(구멍에 걸림 등) 시간을 센다.
+            var stance = buffer[0].side == 0 ? rightFoot : leftFoot;
+            if (stance.Grounded) { frontBlocked = 0; return; }
             frontBlocked += dt;
             if (settings.stepBufferSeconds > 0 && frontBlocked > settings.stepBufferSeconds)
             {

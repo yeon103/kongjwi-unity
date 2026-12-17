@@ -49,10 +49,12 @@ namespace Kongjwi
             float[] xs = { rect.xMin, rect.xMin + end, rect.xMax - end, rect.xMax };
             float[] us = { 0, endFrac, 1 - endFrac, 1 };
             var old = GUI.color; GUI.color = old * tint;
-            for (int i = 0; i < 3; i++)
+            // 가운데를 먼저 양옆으로 조금 넓혀 그리고 양 끝을 덮는다: 조각 사이 틈(세로 실선)이 안 보이게.
+            const float Overlap = 1.5f;
+            foreach (int i in new[] { 1, 0, 2 })
             {
-                var part = Rect.MinMaxRect(xs[i], rect.yMin, xs[i + 1], rect.yMax);
-                if (part.width <= 0) continue;
+                var part = Rect.MinMaxRect(xs[i] - (i == 1 ? Overlap : 0), rect.yMin, xs[i + 1] + (i == 1 ? Overlap : 0), rect.yMax);
+                if (xs[i + 1] - xs[i] <= 0) continue;
                 GUI.DrawTextureWithTexCoords(part, texture, Rect.MinMaxRect(us[i], 0, us[i + 1], 1));
             }
             GUI.color = old;

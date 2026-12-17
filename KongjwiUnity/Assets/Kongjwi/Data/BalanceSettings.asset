@@ -31,7 +31,7 @@ MonoBehaviour:
   stanceAngularSpring: 55
   stanceAngularDamping: 12
   maximumStanceTorque: 35
-  stanceUprightBias: 0.7
+  stanceUprightBias: 0
   balanceControlTorque: 42
   balanceAngularDamping: 7
   maximumControlLean: 26
@@ -48,11 +48,11 @@ MonoBehaviour:
   steerTapStrength: 0.6
   steerRampSeconds: 0.15
   bodyInertiaScale: 7
-  airSteerRatio: 0.65
+  airSteerRatio: 0
   rescueStartAngle: 22
-  rescueBoost: 2.2
-  rescueGraceSeconds: 0.45
-  stanceYieldWhileSteering: 0.45
+  rescueBoost: 1
+  rescueGraceSeconds: 0
+  stanceYieldWhileSteering: 1
   bodyFollowAssist: 0
   followFrontBias: 0.6
   followLeadWhileStepping: 0.08
@@ -114,10 +114,10 @@ MonoBehaviour:
   toadLaunch: {x: 5, y: 9}
   toadLaunchSpin: -620
   toadDespawnSeconds: 5
-  stepBufferSize: 2
+  stepBufferSize: 6
   stepBufferSeconds: 0.6
   logStepInput: 0
-  franticTapWindow: 0.08
+  franticTapWindow: 0
   hurrySwingOnPress: 1
   landingPress: 0.04
   scrambleInterval: 0.26
